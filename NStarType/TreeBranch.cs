@@ -191,7 +191,7 @@ public sealed class TreeBranch
 		else if (Container.StartsWith(container))
 			infoString = Name + ("@" + string.Join(".", Container.Skip(container.Length).ToArray(x => x.ToString())));
 		else
-			throw new ArgumentException(null, nameof(container));
+			infoString = Name + ("@" + string.Join(".", Container.ToArray(x => x.ToString())));
 		if (Length == 0)
 			return (Extra is null ? infoString : "(" + infoString + " :: " + Extra.ToString() + ")") + "#" + Pos.ToString();
 		return "(" + infoString + " : " + string.Join(", ", Elements.ToArray(x => x.ToString(Container)))

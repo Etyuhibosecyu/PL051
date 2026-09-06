@@ -385,10 +385,10 @@ public static class TypeChecks
 			{
 				BoolTypeName or ByteTypeName or ShortCharTypeName => 1,
 				ShortIntTypeName or UnsignedShortIntTypeName or CharTypeName => 2,
-				IntTypeName or UnsignedIntTypeName or LongCharTypeName or "index" => 4,
+				IntTypeName or UnsignedIntTypeName or LongCharTypeName or IndexTypeName => 4,
 				LongIntTypeName or nameof(DateTime) or nameof(TimeSpan) or UnsignedLongIntTypeName
 					or RealTypeName or LongLongTypeName or UnsignedLongLongTypeName
-					or RecursiveTypeName or StringTypeName or "range" => 8,
+					or RecursiveTypeName or StringTypeName or RangeTypeName => 8,
 				DecimalTypeName or ComplexTypeName => 16,
 				_ => default,
 			};

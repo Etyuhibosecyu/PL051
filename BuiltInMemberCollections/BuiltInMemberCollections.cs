@@ -65,6 +65,7 @@ public sealed class LexemTree(char @char, ImmutableArray<LexemTree> nextTree, bo
 public class BuiltInMemberCollections
 {
 	public const string Abstract = "abstract";
+	public const string Break = "break";
 	public const string ElseIf = "else if";
 	public const string ElseIfNot = "else if!";
 	public const string False = "false";
@@ -112,7 +113,7 @@ public class BuiltInMemberCollections
 	private static readonly ExtendedMethodParameter ExtendedParameterString3 = new(StringType, "string3", ParameterAttributes.None, []);
 
 	public static SortedSet<String> Keywords { get; } = new(
-		"_", Abstract, "break", "Class", "const", "Constructor", "continue",
+		"_", Abstract, Break, "Class", "const", "Constructor", "continue",
 		"Delegate", "delete", "Destructor", "else", "Enum", "Event", "Extent", "extern",
 		False, "for", "Function", "if", "Interface", "internal", "lock", "loop",
 		"Megaclass", "multiconst", "Namespace", "new", NullString, "Operator", "out",
@@ -121,7 +122,7 @@ public class BuiltInMemberCollections
 	);
 
 	public static SortedSet<String> EscapedKeywords { get; } = new(
-		Abstract, "as", "base", BoolTypeName, "break", ByteTypeName,
+		Abstract, "as", "base", BoolTypeName, Break, ByteTypeName,
 		"case", "catch", CharTypeName, "checked", "class", "const", "continue",
 		DecimalTypeName, DefaultConst, "delegate", "do", "double", "else", "enum", "event", "explicit", "extern",
 		False, "finally", "fixed", "float", "for", "foreach", "goto",
@@ -166,7 +167,7 @@ public class BuiltInMemberCollections
 		{ LongRealTypeName, typeof(LongReal) }, { LongDecimalTypeName, typeof(LongDecimal) },
 		{ ComplexTypeName, typeof(RedStarMath.Complex) },
 		{ RecursiveTypeName, typeof(Type) }, { StringTypeName, typeof(String) },
-		{ "index", typeof(Index) }, { "range", typeof(Range) },
+		{ IndexTypeName, typeof(Index) }, { RangeTypeName, typeof(Range) },
 		{ "nint", typeof(nint) }, { "list", typeof(List<>) }, { "dynamic", typeof(void) }, { "var", typeof(void) },
 	};
 
@@ -902,6 +903,12 @@ public class BuiltInMemberCollections
 			}
 		},
 		{
+			GetPrimitiveBlockStack(DecimalTypeName), new()
+			{
+				{ NoBranches, new() { (DeccomplexType, false), (LongDecimalType, false), (BoolType, true), (UnsignedLongIntType, true), (LongIntType, true), (UnsignedIntType, true), (IntType, true) } }
+			}
+		},
+		{
 			ExtendedTypeInt, new()
 			{
 				{ NoBranches, new() { (RealType, false), (LongIntType, false), (IndexType, false), (BoolType, true), (ByteType, true), (UnsignedShortIntType, true), (ShortIntType, true), (UnsignedIntType, true), (UnsignedLongIntType, true) } }
@@ -920,6 +927,12 @@ public class BuiltInMemberCollections
 			}
 		},
 		{
+			GetPrimitiveBlockStack(LongDecimalTypeName), new()
+			{
+				{ NoBranches, new() { (DecimalType, true), (UnsignedLongRealType, true), (UnsignedLongDecimalType, true), (LongRealType, true) } }
+			}
+		},
+		{
 			GetPrimitiveBlockStack(LongIntTypeName), new()
 			{
 				{ NoBranches, new() { (LongLongType, false), (UnsignedLongIntType, true), (BoolType, true), (ShortIntType, true), (UnsignedIntType, true), (IntType, true), (RealType, true) } }
@@ -928,19 +941,19 @@ public class BuiltInMemberCollections
 		{
 			GetPrimitiveBlockStack(LongLongTypeName), new()
 			{
-				{ NoBranches, new() { (BoolType, true), (ShortIntType, true), (UnsignedIntType, true), (IntType, true), (UnsignedLongIntType, true), (UnsignedLongLongType, true), (RealType, true) } }
+				{ NoBranches, new() { (BoolType, true), (ShortIntType, true), (UnsignedIntType, true), (IntType, true), (UnsignedLongIntType, true), (UnsignedLongLongType, true), (RealType, true), (UnsignedLongRealType, true), (UnsignedLongDecimalType, true) } }
 			}
 		},
 		{
-			GetPrimitiveBlockStack(UnsignedLongLongTypeName), new()
+			GetPrimitiveBlockStack(LongRealTypeName), new()
 			{
-				{ NoBranches, new() { (LongLongType, false), (BoolType, true), (ShortIntType, true), (UnsignedIntType, true), (IntType, true), (UnsignedLongIntType, true), (RealType, true) } }
+				{ NoBranches, new() { (LongDecimalType, false), (RealType, true), (UnsignedLongRealType, true) } }
 			}
 		},
 		{
 			GetPrimitiveBlockStack(RealTypeName), new()
 			{
-				{ NoBranches, new() { (ComplexType, false), (BoolType, true), (UnsignedLongIntType, true), (LongIntType, true), (UnsignedIntType, true), (IntType, true) } }
+				{ NoBranches, new() { (ComplexType, false), (LongRealType, false), (BoolType, true), (UnsignedLongIntType, true), (LongIntType, true), (UnsignedIntType, true), (IntType, true) } }
 			}
 		},
 		{
@@ -968,9 +981,27 @@ public class BuiltInMemberCollections
 			}
 		},
 		{
+			GetPrimitiveBlockStack(UnsignedLongDecimalTypeName), new()
+			{
+				{ NoBranches, new() { (LongDecimalType, false), (UnsignedLongLongType, true), (LongLongType, true) } }
+			}
+		},
+		{
 			GetPrimitiveBlockStack(UnsignedLongIntTypeName), new()
 			{
 				{ NoBranches, new() { (UnsignedLongLongType, false), (BoolType, true), (UnsignedShortIntType, true), (ShortIntType, true), (UnsignedIntType, true), (IntType, true), (LongIntType, true), (RealType, true) } }
+			}
+		},
+		{
+			GetPrimitiveBlockStack(UnsignedLongLongTypeName), new()
+			{
+				{ NoBranches, new() { (LongLongType, false), (UnsignedLongRealType, false), (UnsignedLongDecimalType, false), (BoolType, true), (ShortIntType, true), (UnsignedIntType, true), (IntType, true), (UnsignedLongIntType, true), (RealType, true) } }
+			}
+		},
+		{
+			GetPrimitiveBlockStack(UnsignedLongRealTypeName), new()
+			{
+				{ NoBranches, new() { (LongRealType, false), (UnsignedLongLongType, true), (LongLongType, true) } }
 			}
 		},
 		{

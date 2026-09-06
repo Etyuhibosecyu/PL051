@@ -121,6 +121,7 @@ public static class Messages
 			0x2042 => $"the singular tuple of type {parameters[0]} cannot have more than {parameters[1]} items;"
 				+ " use the list for more ones",
 			0x2043 => $"the singular tuple of type {parameters[0]} is under development; use the list for that type",
+			0x2044 => "the labeled loop cannot have the condition",
 			0x2048 => "goto is a bad operator, it worsens the organization of the code;" +
 				" PL051 refused from its using intentionally",
 			0x4000 => $"internal compiler error #{parameters[0]}",
@@ -160,6 +161,8 @@ public static class Messages
 			0x4019 => "the source for the switch expression must have a finite-range numeric or a string type",
 			0x401A => $"the tuple literal cannot contain more than {parameters[0]} items - use the external storage"
 				+ " (such as the file) for the larger tuples (all the items have been set to null)",
+			0x401B => parameters[0] ? $"cannot find the loop with the label {parameters[1]}"
+				: $"the label {parameters[1]} is already defined in this location",
 			0x4020 => $"the function \"{parameters[0]}\" cannot be used in the delegate",
 			0x4021 => $"the function \"{parameters[0]}\" is linked with object instance so it cannot be used in delegate",
 			0x4022 => $"the function \"{parameters[0]}\" must have " + (parameters[1] == parameters[2]
@@ -309,6 +312,7 @@ public static class Messages
 			0x8021 => "if you wanted to create an optimized recursion," +
 				" place the call directly in the function core block, without any conditions, loops, try-catch or subblocks," +
 				" otherwise the optimization will not work",
+			0x8022 => "the labeled loop is an internal technical feature of PL051 which should not be used in the user code",
 			0x9000 => "unexpected end of code reached; expected: single quote",
 			0x9001 => "there must be a single character or a single escape-sequence in the single quotes",
 			0x9002 => "unexpected end of code reached; expected: double quote",

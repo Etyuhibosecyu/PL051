@@ -20,6 +20,7 @@ public readonly record struct NStarType(BlockStack MainType, BranchCollection Ex
 	public const string ComplexTypeName = "complex", DeccomplexTypeName = "deccomplex";
 	public const string LongComplexTypeName = "long complex", LongDeccomplexTypeName = "long deccomplex";
 	public const string RecursiveTypeName = "typename", StringTypeName = "string";
+	public const string IndexTypeName = "index", RangeTypeName = "range";
 	public const string TupleName = "tuple";
 	public const string PropertyNameError = "Невозможно транспайлировать программу из-за ошибки в имени свойства."
 		+ " Обратитесь к разработчикам транспайлера.";
@@ -50,8 +51,8 @@ public readonly record struct NStarType(BlockStack MainType, BranchCollection Ex
 	public static readonly NStarType LongDeccomplexType = GetPrimitiveType(LongDeccomplexTypeName);
 	public static readonly NStarType RecursiveType = GetPrimitiveType(RecursiveTypeName);
 	public static readonly NStarType StringType = GetPrimitiveType(StringTypeName);
-	public static readonly NStarType IndexType = GetPrimitiveType("index");
-	public static readonly NStarType RangeType = GetPrimitiveType("range");
+	public static readonly NStarType IndexType = GetPrimitiveType(IndexTypeName);
+	public static readonly NStarType RangeType = GetPrimitiveType(RangeTypeName);
 	public static readonly NStarType ExceptionType = new(new(new(BlockType.Namespace, SystemName, 1),
 		new(BlockType.Class, nameof(Exception), 1)), NoBranches);
 	public static readonly NStarType ChainType = new(new(new(BlockType.Namespace, SystemName, 1),

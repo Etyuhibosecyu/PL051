@@ -6,6 +6,7 @@ internal record class TwoValuesExpr(BuiltInMemberCollections C, object Value1, o
 	List<Lexem> Lexems, String Default)
 {
 	private int ErrorOccurred { get; set; }
+	private object? Result { get; set; }
 
 	public String Calculate(ref List<String>? errors, ref int i, ref int errorOccurred)
 	{
@@ -189,7 +190,11 @@ internal record class TwoValuesExpr(BuiltInMemberCollections C, object Value1, o
 			Branch[Max(i - 3, 0)] = new(DefaultNull, Branch.Pos, Branch.EndPos, Branch.Container);
 		}
 		else if (i == 2 || i >= 4 && TypeEqualsToPrimitive(PrevNStarType, StringTypeName) && Branch[i - 2].Name == "*")
-			Branch[Max(i - 3, 0)] = new(Value1.Divide(Value2).ToString(true, true), Branch.Pos, Branch.EndPos, Branch.Container);
+		{
+			Result = Value1.Divide(Value2);
+			Branch[Max(i - 3, 0)] = new(Result.ToString(true, true), Branch.Pos, Branch.EndPos, Branch.Container);
+			Branch[Max(i - 3, 0)].Extra ??= Result.GetNStarType();
+		}
 		else
 		{
 			Branch[i].Extra = GetResultType(C, LeftNStarType, RightNStarType, Value1.ToString(true), Value2.ToString(true));
@@ -225,7 +230,11 @@ internal record class TwoValuesExpr(BuiltInMemberCollections C, object Value1, o
 			Branch[Max(i - 3, 0)] = new(DefaultNull, Branch.Pos, Branch.EndPos, Branch.Container);
 		}
 		else if (i == 2 || i >= 4 && TypeEqualsToPrimitive(PrevNStarType, StringTypeName) && Branch[i - 2].Name == "*")
-			Branch[Max(i - 3, 0)] = new(Value1.Modulo(Value2).ToString(true, true), Branch.Pos, Branch.EndPos, Branch.Container);
+		{
+			Result = Value1.Modulo(Value2);
+			Branch[Max(i - 3, 0)] = new(Result.ToString(true, true), Branch.Pos, Branch.EndPos, Branch.Container);
+			Branch[Max(i - 3, 0)].Extra ??= Result.GetNStarType();
+		}
 		else
 		{
 			Branch[i].Extra = GetResultType(C, LeftNStarType, RightNStarType, Value1.ToString(true), Value2.ToString(true));
@@ -298,7 +307,11 @@ internal record class TwoValuesExpr(BuiltInMemberCollections C, object Value1, o
 			return Default;
 		}
 		if (i == 2 || i >= 4 && TypeEqualsToPrimitive(PrevNStarType, StringTypeName) && Branch[i - 2].Name == "+")
-			Branch[Max(i - 3, 0)] = new(Value1.Subtract(Value2).ToString(true, true), Branch.Pos, Branch.EndPos, Branch.Container);
+		{
+			Result = Value1.Subtract(Value2);
+			Branch[Max(i - 3, 0)] = new(Result.ToString(true, true), Branch.Pos, Branch.EndPos, Branch.Container);
+			Branch[Max(i - 3, 0)].Extra ??= Result.GetNStarType();
+		}
 		else
 		{
 			Branch[i].Extra = GetResultType(C, LeftNStarType, RightNStarType, Value1.ToString(true), Value2.ToString(true));

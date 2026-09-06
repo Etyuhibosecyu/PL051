@@ -1,6 +1,7 @@
 ﻿using Newtonsoft.Json;
 using NStar.Core;
 using NStar.Mpir;
+using RedStarMath;
 using System;
 using System.Collections;
 using System.Reflection;
@@ -18,8 +19,9 @@ public static class JsonConverters
 	public static JsonSerializerSettings SerializerSettings { get; } = new()
 	{
 		Converters = [new StringConverter(), new EnumerableConverter(), new TypeConverter(), new TupleConverter(),
-			new ComplexConverter(), new MpuTConverter(), new MpzTConverter(),
-			new DoubleConverter(), new CharConverter(), new ValueTypeConverter(), new ClassConverter()]
+			new ComplexConverter(),
+			new LongDecimalConverter(), new LongRealConverter(), new DecimalConverter(), new DoubleConverter(),
+			new MpuTConverter(), new MpzTConverter(), new CharConverter(), new ValueTypeConverter(), new ClassConverter()]
 	};
 
 	public class CharConverter : JsonConverter<char>
@@ -77,6 +79,64 @@ public static class JsonConverters
 		}
 	}
 
+	public class LongDecimalConverter : JsonConverter<LongDecimal>
+	{
+		public override LongDecimal ReadJson(JsonReader reader, Type objectType, LongDecimal existingValue,
+			bool hasExistingValue, JsonSerializer serializer) => throw new NotImplementedException();
+		public override void WriteJson(JsonWriter writer, LongDecimal value, JsonSerializer serializer)
+		{
+			if (LongDecimal.IsPositiveInfinity(value))
+			{
+				writer.WriteRaw("Infty");
+				return;
+			}
+			if (LongDecimal.IsNegativeInfinity(value))
+			{
+				writer.WriteRaw("-Infty");
+				return;
+			}
+			if (LongDecimal.IsNaN(value))
+			{
+				writer.WriteRaw("Uncty");
+				return;
+			}
+			writer.WriteRaw(value.ToString());
+		}
+	}
+
+	public class LongRealConverter : JsonConverter<LongReal>
+	{
+		public override LongReal ReadJson(JsonReader reader, Type objectType, LongReal existingValue,
+			bool hasExistingValue, JsonSerializer serializer) => throw new NotImplementedException();
+		public override void WriteJson(JsonWriter writer, LongReal value, JsonSerializer serializer)
+		{
+			if (LongReal.IsPositiveInfinity(value))
+			{
+				writer.WriteRaw("Infty");
+				return;
+			}
+			if (LongReal.IsNegativeInfinity(value))
+			{
+				writer.WriteRaw("-Infty");
+				return;
+			}
+			if (LongReal.IsNaN(value))
+			{
+				writer.WriteRaw("Uncty");
+				return;
+			}
+			writer.WriteRaw(value.ToString());
+		}
+	}
+
+	public class DecimalConverter : JsonConverter<decimal>
+	{
+		public override decimal ReadJson(JsonReader reader, Type objectType, decimal existingValue,
+			bool hasExistingValue, JsonSerializer serializer) => throw new NotImplementedException();
+		public override void WriteJson(JsonWriter writer, decimal value, JsonSerializer serializer) =>
+			writer.WriteRaw(value.ToString());
+	}
+
 	public class DoubleConverter : JsonConverter<double>
 	{
 		public override double ReadJson(JsonReader reader, Type objectType, double existingValue,
@@ -104,7 +164,11 @@ public static class JsonConverters
 				return;
 			}
 			var truncated = unchecked((long)Truncate(value));
+#pragma warning disable IDE0079 // Удалить ненужное подавление
+#pragma warning disable S1244
 			if (truncated == value)
+#pragma warning restore S1244
+#pragma warning restore IDE0079 // Удалить ненужное подавление
 				writer.WriteValue(truncated);
 			else
 				writer.WriteValue(value);

@@ -142,7 +142,7 @@ public static class CharRope
 		rope.root = rope.root.Insert(index, text);
 		rope.OnChanged();*/
 	}
-	
+
 	internal static RopeNode<char> InitFromString(string text)
 	{
 		if (text.Length == 0) {

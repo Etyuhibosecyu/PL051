@@ -32,7 +32,7 @@ public partial class MainView : UserControl
 	private static readonly ImmutableArray<string> langs = ["C#"];
 	private static readonly string AlphanumericCharactersWithoutDot
 		= "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-	private static readonly G.SortedSet<String> AutoCompletionList = [.. new List<String>(Abstract, "break", "case", "Class",
+	private static readonly G.SortedSet<String> AutoCompletionList = [.. new List<String>(Abstract, Break, "case", "Class",
 		"const", "Constructor", "continue", DefaultConst, "Delegate", "delete", "Destructor", "else", "Enum", "Event", "Extent",
 		"extern", False, "for", "foreach", "Function", "if", "Interface", "internal", "lock", "loop", "Megaclass",
 		"multiconst", "Namespace", "new", NullString, "Operator", "out", "override", "params", "private", "protected",

@@ -472,10 +472,10 @@ public class CodeSample(String newString)
 				return s2 = [];
 			}
 		}
-		if (numberParts[0].Length != 0 && ValidateCharList("Ee") && ValidateCharList("+-"))
+		if (numberParts[0].Length != 0 && ValidateCharList("Ee"))
 		{
 			lexemType = LexemType.Real;
-			numberParts.Add(input[(pos - 2)..pos]);
+			numberParts.Add(input[(pos - 1)..pos]);
 			numberParts.Add(GetNumber2(out _));
 			if (CheckOverflow(numberParts[^1], ref lexemType) is String s3)
 			{
@@ -674,10 +674,14 @@ public class CodeSample(String newString)
 	private String GetNumber2(out LexemType lexemType)
 	{
 		var start = pos;
+		if (ValidateChar('+') || ValidateChar('-'))
+		{
+			// Just continue, pos has been already updated
+		}
 		while (CheckDigit() || CheckChar('_'))
 			pos++;
 		var s = new String(32, FromStart(start)).FilterInPlace(x => x != '_').ToString();
-		if (s.Length == 0)
+		if (s.Length == 0 || s.Length == 1 && s[0] is '+' or '-')
 		{
 			lexemType = LexemType.Other;
 			return s;

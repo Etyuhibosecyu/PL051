@@ -399,7 +399,7 @@ public static class TypeConverters
 			{
 				if (block.Name == "list")
 					return GetListSubtype(type);
-				else if (block.Name == "range")
+				else if (block.Name == RangeTypeName)
 					return IntType;
 				else if (block.Name == TupleName
 					&& (type.ExtraTypes.AllEqual() || type.ExtraTypes.Length == 2

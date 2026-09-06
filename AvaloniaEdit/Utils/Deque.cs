@@ -42,12 +42,15 @@ internal sealed class Deque<T> : ICollection<T>
 	/// <summary>
 	/// Gets/Sets an element inside the deque.
 	/// </summary>
-	public T this[int index] {
-		get {
+	public T this[int index]
+	{
+		get
+		{
 			ThrowUtil.CheckInRangeInclusive(index, "index", 0, Count - 1);
 			return _arr[(_head + index) % _arr.Length];
 		}
-		set {
+		set
+		{
 			ThrowUtil.CheckInRangeInclusive(index, "index", 0, Count - 1);
 			_arr[(_head + index) % _arr.Length] = value;
 		}
@@ -145,9 +148,8 @@ internal sealed class Deque<T> : ICollection<T>
 	public bool Contains(T item)
 	{
 		var comparer = EqualityComparer<T>.Default;
-		foreach (var element in this)
-			if (comparer.Equals(item, element))
-				return true;
+		if (this.Any(element => comparer.Equals(item, element)))
+			return true;
 		return false;
 	}
 	

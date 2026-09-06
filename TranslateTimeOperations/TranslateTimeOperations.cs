@@ -141,9 +141,18 @@ public static class TranslateTimeOperations
 			return (LongReal)left.ToNumber() * right.ToNumber();
 		else if (NeedsMpzT(leftType, rightType))
 			return (MpzT)left.ToNumber() * right.ToNumber();
+		else if (NeedsByte(leftType, rightType))
+			return (byte)(left.ToNumber() * right.ToNumber());
+		else if (NeedsShortInt(leftType, rightType))
+			return (short)(left.ToNumber() * right.ToNumber());
+		else if (NeedsUnsignedShortInt(leftType, rightType))
+			return (ushort)(left.ToNumber() * right.ToNumber());
 		else
 			return left.ToNumber() * right.ToNumber();
 	}
+
+	private static bool NeedsByte(System.ReadOnlySpan<char> leftType, System.ReadOnlySpan<char> rightType) =>
+		leftType is ByteTypeName && rightType is ByteTypeName;
 
 	private static bool NeedsLongDecimal(System.ReadOnlySpan<char> leftType, System.ReadOnlySpan<char> rightType) =>
 		leftType is DecimalTypeName && rightType is LongLongTypeName or UnsignedLongLongTypeName or RealTypeName
@@ -158,6 +167,14 @@ public static class TranslateTimeOperations
 	private static bool NeedsMpzT(System.ReadOnlySpan<char> leftType, System.ReadOnlySpan<char> rightType) =>
 		leftType is ShortIntTypeName or IntTypeName or LongIntTypeName && rightType is UnsignedLongIntTypeName
 		|| leftType is UnsignedLongIntTypeName && rightType is ShortIntTypeName or IntTypeName or LongIntTypeName;
+
+	private static bool NeedsShortInt(System.ReadOnlySpan<char> leftType, System.ReadOnlySpan<char> rightType) =>
+		leftType is ByteTypeName or ShortIntTypeName && rightType is ShortIntTypeName
+		|| leftType is ShortIntTypeName && rightType is ByteTypeName or ShortIntTypeName;
+
+	private static bool NeedsUnsignedShortInt(System.ReadOnlySpan<char> leftType, System.ReadOnlySpan<char> rightType) =>
+		leftType is ByteTypeName or UnsignedShortIntTypeName && rightType is UnsignedShortIntTypeName
+		|| leftType is UnsignedShortIntTypeName && rightType is ByteTypeName or UnsignedShortIntTypeName;
 
 	public static object Not(this object data)
 	{
@@ -196,6 +213,12 @@ public static class TranslateTimeOperations
 			return (LongReal)left.ToNumber() + right.ToNumber();
 		else if (NeedsMpzT(leftType, rightType))
 			return (MpzT)left.ToNumber() + right.ToNumber();
+		else if (NeedsByte(leftType, rightType))
+			return (byte)(left.ToNumber() + right.ToNumber());
+		else if (NeedsShortInt(leftType, rightType))
+			return (short)(left.ToNumber() + right.ToNumber());
+		else if (NeedsUnsignedShortInt(leftType, rightType))
+			return (ushort)(left.ToNumber() + right.ToNumber());
 		else
 			return left.ToNumber() + right.ToNumber();
 	}
@@ -256,6 +279,12 @@ public static class TranslateTimeOperations
 			return (LongReal)left.ToNumber() - right.ToNumber();
 		else if (NeedsMpzT(leftType, rightType))
 			return (MpzT)left.ToNumber() - right.ToNumber();
+		else if (NeedsByte(leftType, rightType))
+			return (byte)(left.ToNumber() - right.ToNumber());
+		else if (NeedsShortInt(leftType, rightType))
+			return (short)(left.ToNumber() - right.ToNumber());
+		else if (NeedsUnsignedShortInt(leftType, rightType))
+			return (ushort)(left.ToNumber() - right.ToNumber());
 		else
 			return left.ToNumber() - right.ToNumber();
 	}

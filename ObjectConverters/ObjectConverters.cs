@@ -135,13 +135,11 @@ public static class ObjectConverters
 			case IntTypeName when data is int i:
 			return i.ToString();
 			case UnsignedIntTypeName when data is uint ui:
-			return ui.ToString();
+			return ui.ToString() + 'u';
 			case LongIntTypeName:
-			return data is null ? "" : data is long li ? li.ToString() : "0";
-			case nameof(DateTime):
-			return data is null ? "" : data is DateTime dt ? dt.ToString() : new DateTime(0).ToString();
+			return data is null ? "" : data is long li ? li.ToString() + 'L' : "0";
 			case UnsignedLongIntTypeName:
-			return data is null ? "" : data is ulong uli ? uli.ToString() : "0";
+			return data is null ? "" : data is ulong uli ? uli.ToString() + "uL" : "0";
 			case UnsignedLongLongTypeName when data is MpuT ull:
 			if (!addCasting)
 				return ull.ToString();
@@ -156,6 +154,8 @@ public static class ObjectConverters
 				return "new " + nameof(MpzT) + '(' + ll.ToString() + ')';
 #pragma warning restore IDE0078 // Используйте сопоставление шаблонов
 			return "new " + nameof(MpzT) + "(\"" + ll.ToString() + "\")";
+			case nameof(DateTime):
+			return data is null ? "" : data is DateTime dt ? dt.ToString() : new DateTime(0).ToString();
 			case RealTypeName when data is double r:
 			return r switch
 			{

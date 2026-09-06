@@ -19,7 +19,6 @@ public partial class MainParsing : LexemStream
 	private const string BitwiseOrExpr = nameof(BitwiseOrExpr);
 	private const string BitwiseShiftExpr = nameof(BitwiseShiftExpr);
 	private const string BitwiseXorExpr = nameof(BitwiseXorExpr);
-	private const string Break = "break";
 	private const string ComparedExpr = nameof(ComparedExpr);
 	private const string Declaration = nameof(Declaration);
 	private const string DeclarationAssignment = nameof(DeclarationAssignment);
@@ -486,7 +485,7 @@ public partial class MainParsing : LexemStream
 			}
 			else if (_TBStack[_Stackpos]!.Name == nameof(Main)
 				&& treeBranch.Name.AsSpan() is nameof(Class) or nameof(BlockType.Struct)
-				or nameof(Function) or nameof(Constructor) or ReturnString)
+				or nameof(Function) or nameof(Constructor) or ReturnString or Break)
 				_TBStack[_Stackpos]?.Add(treeBranch);
 			else if (treeBranch.Name == nameof(Main) && treeBranch.Length == 1
 				&& treeBranch[0].Name.AsSpan() is WhileString or WhileNot && treeBranch[0].Length == 0)
@@ -1635,6 +1634,17 @@ public partial class MainParsing : LexemStream
 			_TBStack[_Stackpos]?.Add(new("loop", pos - 1, pos, container));
 			_ErLStack[_Stackpos].AddRange(errors ?? []);
 			_TaskStack[_Stackpos] = String.ReturnOrConstruct(nameof(ActionChain));
+			if (pos < end && !IsCurrentLexemOperator(":"))
+				return true;
+			_PosStack[_Stackpos] = ++pos;
+			if (pos >= end || lexems[pos].Type != LexemType.Identifier)
+			{
+				GenerateMessage(0x2001, pos, false);
+				return true;
+			}
+			GenerateMessage(0x8022, pos, false);
+			_TBStack[_Stackpos]?[^1].Add(new("Label", new(lexems[pos].String, pos, container)));
+			_PosStack[_Stackpos] = ++pos;
 			return true;
 		}
 		var newTask = lexems[pos].String.ToString() switch
@@ -1859,6 +1869,11 @@ public partial class MainParsing : LexemStream
 				GenerateMessage(0x2002, pos, false);
 				return EndWithEmpty();
 			}
+			if (_TBStack[_Stackpos - 2]![^2].Length != 0)
+			{
+				GenerateMessage(0x2044, pos, false);
+				return EndWithEmpty();
+			}
 			_TBStack[_Stackpos - 2]![^2].Name = "loop-while";
 			if (_TBStack[_Stackpos]!.Length != 0 && _TBStack[_Stackpos]![0].Name == WhileNot)
 				_TBStack[_Stackpos - 2]![^2].Name.Add('!');
@@ -2024,6 +2039,21 @@ public partial class MainParsing : LexemStream
 			{
 				GenerateUnexpectedEndError(true);
 				return EndWithEmpty();
+			}
+			else if (lexems[pos - 1].String == Break && lexems[pos].Type == LexemType.Identifier)
+			{
+				_TBStack[_Stackpos] = new(lexems[pos - 1].String, new(lexems[pos].String, pos - 1, container));
+				pos++;
+				if (pos >= end)
+				{
+					GenerateUnexpectedEndError(true);
+					return EndWithEmpty();
+				}
+				else if (!IsCurrentLexemTerminator())
+				{
+					GenerateMessage(0x2002, pos, true);
+					return EndWithEmpty();
+				}
 			}
 			else if (IsCurrentLexemTerminator())
 				_TBStack[_Stackpos] = new(lexems[pos - 2].String, pos - 2, pos, container);
@@ -2354,6 +2384,11 @@ public partial class MainParsing : LexemStream
 		}
 		if (task == LambdaExpr4)
 			pos++;
+		else if (treeBranch is not null)
+			treeBranch = new(nameof(Main), new(ReturnString, new("Expr", treeBranch)))
+			{
+				Pos = treeBranch.Pos
+			};
 		var localTreeBranch = _TBStack[_Stackpos];
 		localTreeBranch?.Name = Lambda;
 		if (localTreeBranch is not null && localTreeBranch.Length == 1
@@ -3470,10 +3505,25 @@ public partial class MainParsing : LexemStream
 				pos_: pos, applyPos: true, applyCurrentTask: true, applyCurrentErl: success);
 		}
 		else if (IsCurrentLexemOperator("."))
+		{
+			if (_TBStack[_Stackpos] is not null && _Stackpos != 0 && _TaskStack[_Stackpos - 1] == HypernameClosing
+				&& _TBStack[_Stackpos - 1] is not null && _TBStack[_Stackpos - 1]!.Name.AsSpan() is nameof(Hypername) or "Expr"
+				&& _TBStack[_Stackpos - 1]!.Length >= 2 && _TBStack[_Stackpos - 1]![^1].Name == ".")
+			{
+				_PosStack[_Stackpos] = ++pos;
+				_TaskStack[_Stackpos] = task.StartsWith(HypernameNotCall) ? HypernameNotCall : nameof(Hypername);
+				_TBStack[_Stackpos - 1]?.Add(_TBStack[_Stackpos]!);
+				_TBStack[_Stackpos - 1] = new(nameof(Hypername), _TBStack[_Stackpos - 1]!);
+				_TBStack[_Stackpos - 1]?.Add(new(".", pos - 1, container));
+				_TBStack[_Stackpos] = null;
+				_SuccessStack[_Stackpos + 1] = false;
+				return true;
+			}
 			return IncreaseStack(task.StartsWith(HypernameNotCall) ? HypernameNotCall : nameof(Hypername),
 				currentTask: task.StartsWith(HypernameNotCall) ? HypernameNotCallClosing : HypernameClosing,
 				pos_: pos + 1, applyPos: true, applyCurrentTask: true, applyCurrentErl: success,
 				currentBranch: new(".", pos, container), addCurrentBranch: true);
+		}
 		else
 		{
 			if (success)
@@ -4983,7 +5033,7 @@ public partial class MainParsing : LexemStream
 		else if (lexems[pos].Type == LexemType.Decimal)
 		{
 			pos++;
-			_TBStack[_Stackpos] = new(s[^1] == 'm' ? s : s.Add('m'), pos - 1, pos, container) { Extra = RealType };
+			_TBStack[_Stackpos] = new(s[^1] == 'm' ? s : s.Add('m'), pos - 1, pos, container) { Extra = DecimalType };
 			return Default();
 		}
 		else if (lexems[pos].Type == LexemType.Complex)
@@ -5275,14 +5325,7 @@ public partial class MainParsing : LexemStream
 			if (!s2.All(x => (uint)(x - '0') <= 9 || ".Ee+-".Contains(x)))
 				return false;
 			if (modifier == 0 && double.TryParse(s2, out var r))
-			{
-				double n;
-				if (int.TryParse(s2, out var i))
-					n = i;
-				else if (!double.TryParse(s2, out n))
-					return false;
-				result = n;
-			}
+				result = r;
 			else if (modifier == 2 && UnsignedLongReal.TryParse(s2, null, out var ulr))
 				result = ulr;
 			else if (modifier == 1 && LongReal.TryParse(s2, null, out var lr))
@@ -5308,12 +5351,9 @@ public partial class MainParsing : LexemStream
 				return false;
 			if (modifier == 0 && double.TryParse(s2, out var r))
 			{
-				decimal n;
-				if (int.TryParse(s2, out var i))
-					n = i;
-				else if (!decimal.TryParse(s2, out n))
-					return false;
-				result = n;
+				if (!decimal.TryParse(s2, out var m))
+					m = r.ToDecimal();
+				result = m;
 			}
 			else if (modifier == 2 && UnsignedLongDecimal.TryParse(s2, null, out var ulm))
 				result = ulm;
