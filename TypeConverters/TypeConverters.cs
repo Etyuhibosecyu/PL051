@@ -151,7 +151,7 @@ public static class TypeConverters
 		if (type.ExtraTypes.Length == 1
 				&& type.ExtraTypes[0].Name == "type" && type.ExtraTypes[0].Extra is NStarType Subtype)
 			return Subtype;
-		else if (!(type.ExtraTypes[0].Name != "type" && int.TryParse(type.ExtraTypes[0].Name.ToString(), out var n)))
+		else if (!(type.ExtraTypes[0].Name != "type" && int.TryParse(type.ExtraTypes[0].Name.AsSpan(), out var n)))
 			return NullType;
 		else if (n <= 1 && type.ExtraTypes[1].Name == "type" && type.ExtraTypes[1].Extra is NStarType Subtype2)
 			return Subtype2;
@@ -442,7 +442,7 @@ public static class TypeConverters
 					LeafType = Subtype;
 				}
 				else if (LeafType.ExtraTypes[0].Name != "type"
-					&& int.TryParse(LeafType.ExtraTypes[0].Name.ToString(), out var n)
+					&& int.TryParse(LeafType.ExtraTypes[0].Name.AsSpan(), out var n)
 					&& LeafType.ExtraTypes[1].Name == "type" && LeafType.ExtraTypes[1].Extra is NStarType Subtype2)
 				{
 					Depth += n;
@@ -506,8 +506,8 @@ public static class TypeConverters
 			return new List<T>(item);
 	}
 
-	public static List<char> RandomVarName() => RedStarLinq.Fill(32, _ => (char)(random.Next(2) == 1
-		? random.Next('A', 'Z' + 1) : random.Next('a', 'z' + 1)));
+	public static List<char> RandomVarName() =>
+		RedStarLinq.Fill(32, _ => (char)(random.Next(2) == 1 ? random.Next('A', 'Z' + 1) : random.Next('a', 'z' + 1)));
 
 	public static Type ReplaceExtraNetType(Type originalType, (Type ExtraType, Type TypeToInsert) pattern)
 	{
@@ -556,7 +556,7 @@ public static class TypeConverters
 			else
 			{
 				if (NStarType.ExtraTypes[0].Name == "type"
-					|| !int.TryParse(NStarType.ExtraTypes[0].Name.ToString(), out var levelsCount) || levelsCount < 1
+					|| !int.TryParse(NStarType.ExtraTypes[0].Name.AsSpan(), out var levelsCount) || levelsCount < 1
 					|| NStarType.ExtraTypes[^1].Name != "type"
 					|| NStarType.ExtraTypes[^1].Extra is not NStarType InnerNStarType)
 					throw new InvalidOperationException();
@@ -648,7 +648,7 @@ public static class TypeConverters
 				continue;
 			}
 			innerResult = ConstructTupleType(RedStarLinq.FillArray(innerResult,
-				int.TryParse(NStarType.ExtraTypes[i].Name.ToString(), out var n) ? n : 1).GetSlice());
+				int.TryParse(NStarType.ExtraTypes[i].Name.AsSpan(), out var n) ? n : 1).GetSlice());
 		}
 		return ConstructTupleType(tupleComponents.Add(innerResult).GetSlice());
 	}

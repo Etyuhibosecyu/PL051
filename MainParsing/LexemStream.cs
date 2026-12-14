@@ -131,7 +131,7 @@ public class LexemStream
 			var unnamedIndex = (nestedBlocksChain.Length == 0) ? globalUnnamedIndex++ : nestedBlocksChain.Peek().UnnamedIndex++;
 			if (C.UserDefinedTypes.TryGetValue((container, "#RoundBracket#"), out var userDefinedType)
 				&& C.UnnamedTypeStartIndexes.TryGetValue(container, out var containerStartIndexes)
-				&& containerStartIndexes.Find(x => int.TryParse(x[1..].ToString(), out var otherUnnamedIndex)
+				&& containerStartIndexes.Find(x => int.TryParse(x.AsSpan(1..), out var otherUnnamedIndex)
 				&& otherUnnamedIndex == unnamedIndex) is var startIndex && startIndex is not null)
 			{
 				C.UserDefinedTypes.TryAdd((new BlockStack(nestedBlocksChain), startIndex), userDefinedType);

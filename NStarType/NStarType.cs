@@ -105,7 +105,7 @@ public readonly record struct NStarType(BlockStack MainType, BranchCollection Ex
 		if (!TypeEqualsToPrimitive(InnerType, "list", false))
 			return new(ListBlockStack, new([new TreeBranch("type", 0, []) { Extra = InnerType }]));
 		else if (InnerType.ExtraTypes.Length >= 2 && InnerType.ExtraTypes[0].Name != "type"
-			&& int.TryParse(InnerType.ExtraTypes[0].Name.ToString(), out var number))
+			&& int.TryParse(InnerType.ExtraTypes[0].Name.AsSpan(), out var number))
 			return new(ListBlockStack, new([new((number + 1).ToString(), 0, []), InnerType.ExtraTypes[^1]]));
 		else
 			return new(ListBlockStack, new([new("2", 0, []), InnerType.ExtraTypes[^1]]));
@@ -117,7 +117,7 @@ public readonly record struct NStarType(BlockStack MainType, BranchCollection Ex
 			|| !TypeEqualsToPrimitive(NStarType, "list", false))
 			return new(ListBlockStack, new([InnerType]));
 		else if (NStarType.ExtraTypes.Length >= 2 && NStarType.ExtraTypes[0].Name != "type"
-			&& int.TryParse(NStarType.ExtraTypes[0].Name.ToString(), out var number))
+			&& int.TryParse(NStarType.ExtraTypes[0].Name.AsSpan(), out var number))
 			return new(ListBlockStack, new([new((number + 1).ToString(), 0, []), NStarType.ExtraTypes[^1]]));
 		else
 			return new(ListBlockStack, new([new("2", 0, []), NStarType.ExtraTypes[^1]]));

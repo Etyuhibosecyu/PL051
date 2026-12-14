@@ -1009,6 +1009,6 @@ public sealed class TextSegmentCollection<T> : ICollection<T>, ISegmentTree wher
 		}
 	}
 
-	System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+	IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 	#endregion
 }

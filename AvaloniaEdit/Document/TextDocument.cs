@@ -19,7 +19,7 @@
 namespace AvaloniaEdit.Document;
 
 /// <summary>
-/// This class is the main class of the text model. Basically, it is a <see cref="System.Text.StringBuilder"/> with events.
+/// This class is the main class of the text model. Basically, it is a <see cref="StringBuilder"/> with events.
 /// </summary>
 /// <remarks>
 /// <b>Thread safety:</b>

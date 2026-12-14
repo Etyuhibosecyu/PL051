@@ -159,6 +159,7 @@ public sealed class TreeBranch
 		Pos = branch.Pos;
 		EndPos = branch.EndPos;
 		Elements = branch.Elements;
+		Elements.ForEach(x => x.Parent = this);
 		Container = branch.Container;
 		Extra = branch.Extra;
 	}

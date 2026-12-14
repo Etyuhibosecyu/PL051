@@ -433,7 +433,7 @@ public static class TypeChecks
 		}
 		if (ExtendedTypes.TryGetValue((containerType.Container, containerType.Type), out var extendedType))
 		{
-			netType = containerType.Type.ToString() switch
+			netType = containerType.Type.AsSpan() switch
 			{
 				nameof(Action) => typeof(Action),
 				nameof(Func<>) => typeof(Func<>),

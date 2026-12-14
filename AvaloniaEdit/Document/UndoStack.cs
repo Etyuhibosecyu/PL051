@@ -21,7 +21,7 @@ namespace AvaloniaEdit.Document;
 /// <summary>
 /// Undo stack implementation.
 /// </summary>
-[System.Diagnostics.CodeAnalysis.SuppressMessage("Microsoft.Naming", "CA1711:IdentifiersShouldNotHaveIncorrectSuffix")]
+[SuppressMessage("Microsoft.Naming", "CA1711:IdentifiersShouldNotHaveIncorrectSuffix")]
 public sealed class UndoStack : INotifyPropertyChanged
 {
 	/// undo stack is listening for changes

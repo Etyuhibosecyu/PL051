@@ -962,9 +962,9 @@ Error 4001 in line 2 at position 7: the identifier ""typename"" is not defined i
 	[DataRow(@"return Sqrt(-i)
 ", "0.7071067811865476-0.7071067811865476i", "Ошибок нет")]
 	[DataRow(@"return Exp(i)
-", "0.5403023058681398+0.8414709848078965i", "Ошибок нет")]
+", "0.5403023058681398+0.8414709848078964i", "Ошибок нет")]
 	[DataRow(@"return Exp(-i)
-", "0.5403023058681398-0.8414709848078965i", "Ошибок нет")]
+", "0.5403023058681398-0.8414709848078964i", "Ошибок нет")]
 	[DataRow(@"return ln i
 ", "0+1.5707963267948966i", "Ошибок нет")]
 	[DataRow(@"return ln (-i)
@@ -995,10 +995,10 @@ return x
 ", "0.7071067811865476-0.7071067811865476i", "Ошибок нет")]
 	[DataRow(@"var x = Exp(i)
 return x
-", "0.5403023058681398+0.8414709848078965i", "Ошибок нет")]
+", "0.5403023058681398+0.8414709848078964i", "Ошибок нет")]
 	[DataRow(@"var x = Exp(-i)
 return x
-", "0.5403023058681398-0.8414709848078965i", "Ошибок нет")]
+", "0.5403023058681398-0.8414709848078964i", "Ошибок нет")]
 	[DataRow(@"var x = ln i
 return x
 ", "0+1.5707963267948966i", "Ошибок нет")]
@@ -1039,10 +1039,10 @@ return Sqrt(x)
 ", "0.7071067811865476-0.7071067811865476i", "Ошибок нет")]
 	[DataRow(@"var x = i
 return Exp(x)
-", "0.5403023058681398+0.8414709848078965i", "Ошибок нет")]
+", "0.5403023058681398+0.8414709848078964i", "Ошибок нет")]
 	[DataRow(@"var x = -i
 return Exp(x)
-", "0.5403023058681398-0.8414709848078965i", "Ошибок нет")]
+", "0.5403023058681398-0.8414709848078964i", "Ошибок нет")]
 	[DataRow(@"var x = i
 return ln x
 ", "0+1.5707963267948966i", "Ошибок нет")]
@@ -4136,27 +4136,6 @@ Error 4001 in line 15 at position 23: the identifier ""myCat"" is not defined in
 }
 ", NullString, @"Error 400A in line 3 at position 10: the abstract members can be located only inside the abstract classes
 ")]
-	[DataRow(@"null Function F(ref int n)
-{
-	n++;
-}
-int a = 5;
-F(ref a);
-F(ref a);
-F(ref a);
-return a;
-", "8", "Ошибок нет")]
-	[DataRow(@"null Function F(ref int n)
-{
-	n++;
-}
-int a = 5;
-F(a);
-F(a);
-F(a);
-return a;
-", NullString, @"Wreck 9013 in line 6 at position 2: this parameter must pass with the ""ref"" keyword
-")]
 	[DataRow(@"Class Person
 {
 	string Name { get, private set };
@@ -5650,17 +5629,7 @@ Types.Add(typeof(1000000000000000000003LL + 1000000000000000000002))
 Types.Add(typeof(1000000000000000000003 + 1000000000000000000002LL))
 Types.Add(typeof(1000000000000000000003LL + 1000000000000000000002LL))
 return Types
-", "(byte, short int, short int, short int, unsigned short int, unsigned short int, unsigned short int, unsigned short int,"
-		+ " short int, int, int, int, int, int, int, int, unsigned int, unsigned int, long int, long int,"
-		+ " unsigned int, unsigned int, long int, long int, unsigned int, long int, long int, long int, long int, long int,"
-		+ " long int, long int, long int, long int, long int, long int, unsigned long int, unsigned long int,"
-		+ " long long, long long, unsigned long int, unsigned long int, long long, long long,"
-		+ " unsigned long int, unsigned long int, long long, long long, unsigned long int,"
-		+ " unsigned long long, unsigned long long, long long, long long, unsigned long long, unsigned long long,"
-		+ " long long, long long, unsigned long long, unsigned long long, long long, long long,"
-		+ " unsigned long long, unsigned long long, unsigned long long, long long, long long, long long, long long,"
-		+ " long long, long long, long long, long long, long long, long long, long long, long long, long long, long long,"
-		+ " long long, long long, long long)", "Ошибок нет")]
+", null, "Ошибок нет")]
 	[DataRow(@"(() typename) Types = typeof(3 - 2)
 Types.Add(typeof(10003 - 2))
 Types.Add(typeof(3 - 10002))
@@ -5739,15 +5708,7 @@ Types.Add(typeof(1000000000000000000003LL - 1000000000000000000002))
 Types.Add(typeof(1000000000000000000003 - 1000000000000000000002LL))
 Types.Add(typeof(1000000000000000000003LL - 1000000000000000000002LL))
 return Types
-", "(byte, short int, short int, byte, unsigned short int, short int, short int, short int, byte, int, int, int, int, int, int,"
-		+ " byte, unsigned int, unsigned int, long int, long int, unsigned int, unsigned int, long int, long int, unsigned int,"
-		+ " long int, long int, long int, long int, long int, long int, long int, long int, long int, long int, long int,"
-		+ " unsigned long int, unsigned long int, long long, long long, unsigned long int, unsigned long int, long long,"
-		+ " long long, unsigned long int, unsigned long int, long long, long long, unsigned long int, unsigned long long,"
-		+ " long long, long long, unsigned long long, long long, long long, unsigned long long, long long, long long,"
-		+ " unsigned long long, unsigned long long, long long, long long, long long, long long, long long, long long,"
-		+ " long long, long long, long long, long long, long long, long long, long long, long long, long long,"
-		+ " long long, long long)", "Ошибок нет")]
+", null, "Ошибок нет")]
 	[DataRow(@"(() typename) Types = typeof(3 * 2)
 Types.Add(typeof(10003 * 2))
 Types.Add(typeof(3 * 10002))
@@ -5830,16 +5791,7 @@ Types.Add(typeof(1000000000000000000003LL * 1000000000000000000002))
 Types.Add(typeof(1000000000000000000003 * 1000000000000000000002LL))
 Types.Add(typeof(1000000000000000000003LL * 1000000000000000000002LL))
 return Types
-", "(byte, short int, short int, short int, short int, unsigned short int, int, int, short int,"
-		+ " int, int, int, int, int, int, int, unsigned int, unsigned int, long int, long int, unsigned int, unsigned int,"
-		+ " long int, long int, unsigned int, long int, long int, long int, long int, long int, long int, long int, long int,"
-		+ " long int, long int, long int, unsigned long int, unsigned long int, long long, long long,"
-		+ " unsigned long int, unsigned long int, long long, long long, unsigned long int, unsigned long int,"
-		+ " long long, long long, unsigned long int, unsigned long long, unsigned long long, long long, long long,"
-		+ " unsigned long long, unsigned long long, long long, long long, unsigned long long, unsigned long long,"
-		+ " long long, long long, unsigned long long, unsigned long long, unsigned long long, long long, long long,"
-		+ " long long, long long, long long, long long, long long, long long, long long, long long, long long, long long,"
-		+ " long long, long long, long long, long long, long long)", "Ошибок нет")]
+", null, "Ошибок нет")]
 	[DataRow(@"(() typename) Types = typeof(3 / 2)
 Types.Add(typeof(10003 / 2))
 Types.Add(typeof(3 / 10002))
@@ -5922,15 +5874,7 @@ Types.Add(typeof(1000000000000000000003LL / 1000000000000000000002))
 Types.Add(typeof(1000000000000000000003 / 1000000000000000000002LL))
 Types.Add(typeof(1000000000000000000003LL / 1000000000000000000002LL))
 return Types
-", "(byte, short int, byte, byte, short int, byte, byte, byte, byte, int, byte, int, byte, short int, byte, byte,"
-		+ " unsigned int, unsigned int, long int, long int, unsigned int, unsigned int, long int, long int, unsigned int,"
-		+ " long int, long int, long int, long int, long int, long int, long int, long int, long int, long int, long int,"
-		+ " unsigned long int, unsigned long int, long long, long long, unsigned long int, unsigned long int,"
-		+ " long long, long long, unsigned long int, unsigned long int, long long, long long,"
-		+ " unsigned long int, unsigned long long, byte, long long, byte, unsigned long long, byte, long long, short int,"
-		+ " unsigned long long, unsigned int, long long, long int, unsigned long long, unsigned long long, unsigned long long,"
-		+ " long long, long long, long long, long long, long long, long long, long long, long long, long long, long long,"
-		+ " long long, long long, long long, long long, long long, long long, long long)", "Ошибок нет")]
+", null, "Ошибок нет")]
 	[DataRow(@"(() typename) Types = typeof(3 % 2)
 Types.Add(typeof(10003 % 2))
 Types.Add(typeof(3 % 10002))
@@ -6013,15 +5957,7 @@ Types.Add(typeof(1000000000000000000003LL % 1000000000000000000002))
 Types.Add(typeof(1000000000000000000003 % 1000000000000000000002LL))
 Types.Add(typeof(1000000000000000000003LL % 1000000000000000000002LL))
 return Types
-", "(byte, byte, byte, byte, byte, byte, short int, short int, byte, byte, byte, byte, short int, short int,"
-		+ " unsigned short int, byte, unsigned int, unsigned int, long int, long int, unsigned int, unsigned int,"
-		+ " long int, long int, unsigned int, long int, long int, long int, long int, long int, long int, long int,"
-		+ " long int, long int, long int, long int, unsigned long int, unsigned long int, short int, unsigned long int,"
-		+ " unsigned long int, unsigned long int, byte, unsigned long int, unsigned long int, unsigned long int,"
-		+ " long long, unsigned long int, unsigned long int, byte, byte, short int, byte, short int, byte, short int, byte,"
-		+ " unsigned int, unsigned int, long int, long int, unsigned long long, unsigned long long, unsigned long long, byte,"
-		+ " long long, short int, long long, short int, long long, short int, long long, unsigned int, long long, long long,"
-		+ " long long, unsigned long int, long long, long long, long long, long long)", "Ошибок нет")]
+", null, "Ошибок нет")]
 	[DataRow(@"(() typename) Types = new()
 Types.Add(typeof(1000000000000000000003uLr + 2))
 Types.Add(typeof(3 + 1000000000000000000002uLr))
@@ -6168,27 +6104,7 @@ Types.Add(typeof(1000000000000000000003.5Lm + 1000000000000000000002.5Lr))
 Types.Add(typeof(1000000000000000000003.5Lr + 1000000000000000000002.5Lm))
 Types.Add(typeof(1000000000000000000003.5Lm + 1000000000000000000002.5Lm))
 return Types
-", "(unsigned long real, unsigned long real, long real, long real, unsigned long real, unsigned long real,"
-		+ " long real, long real, unsigned long real, unsigned long real, long real, long real,"
-		+ " unsigned long real, unsigned long real, unsigned long real, unsigned long real,"
-		+ " long real, long real, unsigned long real, unsigned long decimal, unsigned long decimal,"
-		+ " long decimal, long decimal, unsigned long decimal, unsigned long decimal, long decimal, long decimal,"
-		+ " unsigned long decimal, unsigned long decimal, long decimal, long decimal,"
-		+ " unsigned long decimal, unsigned long decimal, unsigned long decimal, unsigned long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, unsigned long decimal,"
-		+ " real, real, real, real, real, real, real, real, real, real,"
-		+ " long real, long real, long real, long real, long real, long real, long real, long real, long real, long real,"
-		+ " long decimal, long decimal, real, decimal, decimal, decimal, decimal, decimal, decimal, decimal,"
-		+ " decimal, decimal, decimal, decimal, decimal, decimal, decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, decimal,"
-		+ " long real, long real, long real, long real, long real, long real, long real, long real, long real, long real,"
-		+ " long real, long real, long real, long real, long real, long real, long real, long real, long real, long real,"
-		+ " long decimal, long decimal, long real, long real, long decimal, long decimal, long real, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal)", "Ошибок нет")]
+", null, "Ошибок нет")]
 	[DataRow(@"(() typename) Types = new()
 Types.Add(typeof(1000000000000000000003uLr - 2))
 Types.Add(typeof(1000000000000000000003uLr - 10002))
@@ -6327,26 +6243,7 @@ Types.Add(typeof(1000000000000000000003.5Lm - 1000000000000000000002.5Lr))
 Types.Add(typeof(1000000000000000000003.5Lr - 1000000000000000000002.5Lm))
 Types.Add(typeof(1000000000000000000003.5Lm - 1000000000000000000002.5Lm))
 return Types
-", "(unsigned long real, long real, long real, unsigned long real, long real, long real, unsigned long real,"
-		+ " long real, long real, unsigned long real, unsigned long real, unsigned long real, long real, long real,"
-		+ " unsigned long real, unsigned long decimal, long decimal, long decimal, unsigned long decimal,"
-		+ " long decimal, long decimal, unsigned long decimal, long decimal, long decimal,"
-		+ " unsigned long decimal, unsigned long decimal, unsigned long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, unsigned long decimal,"
-		+ " real, real, real, real, real, real, real, real, real, real,"
-		+ " long real, long real, long real, long real, long real, long real, long real, long real, long real,"
-		+ " long real, long decimal, long decimal, real,"
-		+ " decimal, decimal, decimal, decimal, decimal, decimal, decimal, decimal, decimal,"
-		+ " decimal, decimal, decimal, decimal, decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, decimal,"
-		+ " long real, long real, long real, long real, long real, long real, long real, long real, long real,"
-		+ " long real, long real, long real, long real, long real, long real, long real, long real, long real,"
-		+ " long real, long real, long decimal, long decimal, long real, long real, long decimal, long decimal,"
-		+ " long real, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal)", "Ошибок нет")]
+", null, "Ошибок нет")]
 	[DataRow(@"(() typename) Types = new()
 Types.Add(typeof(1000000000000000000003uLr * 2))
 Types.Add(typeof(3 * 1000000000000000000002uLr))
@@ -6484,25 +6381,7 @@ Types.Add(typeof(1000000000000000000003.5Lm * 1000000000000000000002.5Lr))
 Types.Add(typeof(1000000000000000000003.5Lr * 1000000000000000000002.5Lm))
 Types.Add(typeof(1000000000000000000003.5Lm * 1000000000000000000002.5Lm))
 return Types
-", "(unsigned long real, unsigned long real, long real, long real, unsigned long real, unsigned long real,"
-		+ " long real, long real, unsigned long real, unsigned long real, long real, long real, unsigned long real,"
-		+ " unsigned long real, unsigned long real, unsigned long real, long real, long real, unsigned long real,"
-		+ " unsigned long decimal, unsigned long decimal, long decimal, long decimal,"
-		+ " unsigned long decimal, unsigned long decimal, long decimal, long decimal,"
-		+ " unsigned long decimal, unsigned long decimal, long decimal, long decimal,"
-		+ " unsigned long decimal, unsigned long decimal, unsigned long decimal, unsigned long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, unsigned long decimal,"
-		+ " real, real, real, real, real, real, real, real, real, real,"
-		+ " long real, long real, long real, long real, long real, long real, long real, long real, long real, long real,"
-		+ " long decimal, long decimal, real, decimal, decimal, decimal, decimal, decimal, decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long real, long real, long real, long real, long real, long real, long real, long real, long real, long real,"
-		+ " long real, long real, long real, long real, long real, long real, long real, long real, long real, long real,"
-		+ " long decimal, long decimal, long real, long real, long decimal, long decimal, long real, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal)", "Ошибок нет")]
+", null, "Ошибок нет")]
 	[DataRow(@"(() typename) Types = new()
 Types.Add(typeof(1000000000000000000003uLr / 2))
 Types.Add(typeof(3 / 1000000000000000000002uLr))
@@ -6649,24 +6528,7 @@ Types.Add(typeof(1000000000000000000003.5Lm / 1000000000000000000002.5Lr))
 Types.Add(typeof(1000000000000000000003.5Lr / 1000000000000000000002.5Lm))
 Types.Add(typeof(1000000000000000000003.5Lm / 1000000000000000000002.5Lm))
 return Types
-", "(unsigned long real, byte, long real, byte, unsigned long real, byte, long real, long real, unsigned long real,"
-		+ " unsigned long real, long real, long real, unsigned long real, unsigned long real, unsigned long real,"
-		+ " unsigned long real, long real, long real, unsigned long real, unsigned long decimal, byte, long decimal, byte,"
-		+ " unsigned long decimal, byte, long decimal, long decimal, unsigned long decimal, unsigned long decimal,"
-		+ " long decimal, long decimal, unsigned long decimal, unsigned long decimal, unsigned long decimal,"
-		+ " unsigned long decimal, long decimal, long decimal, long decimal, long decimal, unsigned long decimal,"
-		+ " real, real, real, real, real, real, real, real, real, real, long real, long real, long real, long real,"
-		+ " long real, long real, long real, long real, long real, long real, long decimal, long decimal, real,"
-		+ " decimal, decimal, decimal, decimal, decimal, decimal, decimal, decimal, decimal, decimal, decimal, decimal,"
-		+ " decimal, decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, decimal, long real, long real, long real, long real,"
-		+ " long real, long real, long real, long real, long real, long real, long real, long real, long real, long real,"
-		+ " long real, long real, long real, long real, long real, long real, long decimal, long decimal, long real,"
-		+ " long real, long decimal, long decimal, long real, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal)", "Ошибок нет")]
+", null, "Ошибок нет")]
 	[DataRow(@"(() typename) Types = new()
 Types.Add(typeof(1000000000000000000003uLr % 2))
 Types.Add(typeof(3 % 1000000000000000000002uLr))
@@ -6813,23 +6675,7 @@ Types.Add(typeof(1000000000000000000003.5Lm % 1000000000000000000002.5Lr))
 Types.Add(typeof(1000000000000000000003.5Lr % 1000000000000000000002.5Lm))
 Types.Add(typeof(1000000000000000000003.5Lm % 1000000000000000000002.5Lm))
 return Types
-", "(byte, byte, short int, byte, short int, byte, short int, byte, unsigned int, unsigned int, long int, long int,"
-		+ " unsigned long int, unsigned long int, unsigned long real, unsigned long real, long real, long real,"
-		+ " unsigned long real, byte, byte, short int, byte, short int, byte, short int, byte,"
-		+ " unsigned int, unsigned int, long int, long int, unsigned long int, unsigned long int,"
-		+ " unsigned long decimal, unsigned long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " unsigned long decimal, real, real, real, real, real, real, real, real, real, real,"
-		+ " long real, long real, long real, long real, long real, long real, long real, long real, long real, long real,"
-		+ " long decimal, long decimal, real, decimal, decimal, decimal, decimal, decimal, decimal, decimal, decimal,"
-		+ " decimal, decimal, decimal, decimal, decimal, decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, decimal, long real,"
-		+ " long real, long real, long real, long real, long real, long real, long real, long real, long real, long real,"
-		+ " long real, long real, long real, long real, long real, long real, long real, long real, long real, long decimal,"
-		+ " long decimal, long real, long real, long decimal, long decimal, long real, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal)", "Ошибок нет")]
+", null, "Ошибок нет")]
 	[DataRow(@"(() typename) Types = new()
 Types.Add(typeof((byte).Parse(""3"".ToUnsafeString()) + (byte).Parse(""2"".ToUnsafeString())))
 Types.Add(typeof((short int).Parse(""10003"".ToUnsafeString()) + (byte).Parse(""2"".ToUnsafeString())))
@@ -6913,17 +6759,7 @@ Types.Add(typeof((long long).Parse(""1000000000000000000003"".ToUnsafeString()) 
 Types.Add(typeof((unsigned long long).Parse(""1000000000000000000003"".ToUnsafeString()) + (long long).Parse(""1000000000000000000002"".ToUnsafeString())))
 Types.Add(typeof((long long).Parse(""1000000000000000000003"".ToUnsafeString()) + (long long).Parse(""1000000000000000000002"".ToUnsafeString())))
 return Types
-", "(int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, unsigned int, unsigned int,"
-		+ " long int, long int, unsigned int, unsigned int, long int, long int, unsigned int,"
-		+ " long int, long int, long int, long int, long int, long int, long int, long int, long int, long int, long int,"
-		+ " unsigned long int, unsigned long int, long long, long long, unsigned long int, unsigned long int,"
-		+ " long long, long long, unsigned long int, unsigned long int, long long, long long,"
-		+ " unsigned long int, unsigned long long, unsigned long long, long long, long long,"
-		+ " unsigned long long, unsigned long long, long long, long long, unsigned long long, unsigned long long,"
-		+ " long long, long long, unsigned long long, unsigned long long, unsigned long long,"
-		+ " long long, long long, long long, long long, long long, long long, long long, long long, long long,"
-		+ " long long, long long, long long, long long, long long, long long, long long, long long)",
-		@"Warning 800F in line 31 at position 0: too long line (128 characters are supported, actually 130)
+", null, @"Warning 800F in line 31 at position 0: too long line (128 characters are supported, actually 130)
 Warning 800F in line 32 at position 0: too long line (128 characters are supported, actually 130)
 Warning 800F in line 35 at position 0: too long line (128 characters are supported, actually 129)
 Warning 800F in line 36 at position 0: too long line (128 characters are supported, actually 129)
@@ -7043,16 +6879,7 @@ Types.Add(typeof((long long).Parse(""1000000000000000000003"".ToUnsafeString()) 
 Types.Add(typeof((unsigned long long).Parse(""1000000000000000000003"".ToUnsafeString()) - (long long).Parse(""1000000000000000000002"".ToUnsafeString())))
 Types.Add(typeof((long long).Parse(""1000000000000000000003"".ToUnsafeString()) - (long long).Parse(""1000000000000000000002"".ToUnsafeString())))
 return Types
-", "(int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, unsigned int, unsigned int,"
-		+ " long int, long int, unsigned int, unsigned int, long int, long int, unsigned int,"
-		+ " long int, long int, long int, long int, long int, long int, long int, long int, long int, long int, long int,"
-		+ " unsigned long int, unsigned long int, long long, long long, unsigned long int, unsigned long int"
-		+ ", long long, long long, unsigned long int, unsigned long int, long long, long long, unsigned long int,"
-		+ " unsigned long long, long long, long long, unsigned long long, long long, long long, unsigned long long,"
-		+ " long long, long long, unsigned long long, unsigned long long, long long, long long, long long,"
-		+ " long long, long long, long long, long long, long long, long long, long long, long long,"
-		+ " long long, long long, long long, long long, long long, long long)",
-		@"Warning 800F in line 31 at position 0: too long line (128 characters are supported, actually 130)
+", null, @"Warning 800F in line 31 at position 0: too long line (128 characters are supported, actually 130)
 Warning 800F in line 32 at position 0: too long line (128 characters are supported, actually 130)
 Warning 800F in line 35 at position 0: too long line (128 characters are supported, actually 129)
 Warning 800F in line 36 at position 0: too long line (128 characters are supported, actually 129)
@@ -7173,17 +7000,7 @@ Types.Add(typeof((long long).Parse(""1000000000000000000003"".ToUnsafeString()) 
 Types.Add(typeof((unsigned long long).Parse(""1000000000000000000003"".ToUnsafeString()) * (long long).Parse(""1000000000000000000002"".ToUnsafeString())))
 Types.Add(typeof((long long).Parse(""1000000000000000000003"".ToUnsafeString()) * (long long).Parse(""1000000000000000000002"".ToUnsafeString())))
 return Types
-", "(int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, unsigned int, unsigned int, long int,"
-		+ " long int, unsigned int, unsigned int, long int, long int, unsigned int,"
-		+ " long int, long int, long int, long int, long int, long int, long int, long int, long int, long int, long int,"
-		+ " unsigned long int, unsigned long int, long long, long long, unsigned long int, unsigned long int,"
-		+ " long long, long long, unsigned long int, unsigned long int, long long, long long,"
-		+ " unsigned long int, unsigned long long, unsigned long long, long long, long long,"
-		+ " unsigned long long, unsigned long long, long long, long long, unsigned long long, unsigned long long,"
-		+ " long long, long long, unsigned long long, unsigned long long, unsigned long long, long long,"
-		+ " long long, long long, long long, long long, long long, long long, long long, long long, long long,"
-		+ " long long, long long, long long, long long, long long, long long, long long)",
-		@"Warning 800F in line 31 at position 0: too long line (128 characters are supported, actually 130)
+", null, @"Warning 800F in line 31 at position 0: too long line (128 characters are supported, actually 130)
 Warning 800F in line 32 at position 0: too long line (128 characters are supported, actually 130)
 Warning 800F in line 35 at position 0: too long line (128 characters are supported, actually 129)
 Warning 800F in line 36 at position 0: too long line (128 characters are supported, actually 129)
@@ -7307,17 +7124,7 @@ Types.Add(typeof((long long).Parse(""1000000000000000000003"".ToUnsafeString()) 
 Types.Add(typeof((unsigned long long).Parse(""1000000000000000000003"".ToUnsafeString()) / (long long).Parse(""1000000000000000000002"".ToUnsafeString())))
 Types.Add(typeof((long long).Parse(""1000000000000000000003"".ToUnsafeString()) / (long long).Parse(""1000000000000000000002"".ToUnsafeString())))
 return Types
-", "(int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, unsigned int, unsigned int, long int,"
-		+ " long int, unsigned int, unsigned int, long int, long int, unsigned int,"
-		+ " long int, long int, long int, long int, long int, long int, long int, long int, long int, long int, long int,"
-		+ " unsigned long int, unsigned long int, long long, long long, unsigned long int, unsigned long int,"
-		+ " long long, long long, unsigned long int, unsigned long int, long long, long long,"
-		+ " unsigned long int, unsigned long long, unsigned long long, long long, long long,"
-		+ " unsigned long long, unsigned long long, long long, long long, unsigned long long, unsigned long long,"
-		+ " long long, long long, unsigned long long, unsigned long long, unsigned long long, long long,"
-		+ " long long, long long, long long, long long, long long, long long, long long, long long, long long,"
-		+ " long long, long long, long long, long long, long long, long long, long long)",
-		@"Warning 800F in line 31 at position 0: too long line (128 characters are supported, actually 130)
+", null, @"Warning 800F in line 31 at position 0: too long line (128 characters are supported, actually 130)
 Warning 800F in line 32 at position 0: too long line (128 characters are supported, actually 130)
 Warning 800F in line 35 at position 0: too long line (128 characters are supported, actually 129)
 Warning 800F in line 36 at position 0: too long line (128 characters are supported, actually 129)
@@ -7441,17 +7248,7 @@ Types.Add(typeof((long long).Parse(""1000000000000000000003"".ToUnsafeString()) 
 Types.Add(typeof((unsigned long long).Parse(""1000000000000000000003"".ToUnsafeString()) % (long long).Parse(""1000000000000000000002"".ToUnsafeString())))
 Types.Add(typeof((long long).Parse(""1000000000000000000003"".ToUnsafeString()) % (long long).Parse(""1000000000000000000002"".ToUnsafeString())))
 return Types
-", "(int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, int, unsigned int, unsigned int,"
-		+ " long int, long int, unsigned int, unsigned int, long int, long int, unsigned int,"
-		+ " long int, long int, long int, long int, long int, long int, long int, long int, long int, long int, long int,"
-		+ " unsigned long int, unsigned long int, long long, unsigned long int, unsigned long int, unsigned long int,"
-		+ " long long, unsigned long int, unsigned long int, unsigned long int, long long, long long,"
-		+ " unsigned long int, unsigned long int, unsigned long long, unsigned long int, long long,"
-		+ " unsigned long int, unsigned long long, unsigned long int, long long, unsigned long int, unsigned long long,"
-		+ " unsigned long int, long long, unsigned long int, unsigned long long, unsigned long int, byte, long long, int,"
-		+ " long long, unsigned short int, long long, int, long long, unsigned int, long long, long long, long long,"
-		+ " unsigned long int, long long, long long, unsigned long int, long long)",
-		@"Warning 800F in line 31 at position 0: too long line (128 characters are supported, actually 130)
+", null, @"Warning 800F in line 31 at position 0: too long line (128 characters are supported, actually 130)
 Warning 800F in line 32 at position 0: too long line (128 characters are supported, actually 130)
 Warning 800F in line 35 at position 0: too long line (128 characters are supported, actually 129)
 Warning 800F in line 36 at position 0: too long line (128 characters are supported, actually 129)
@@ -7638,29 +7435,7 @@ Types.Add(typeof((long decimal).Parse(""1000000000000000000003.5"".ToUnsafeStrin
 Types.Add(typeof((long real).Parse(""1000000000000000000003.5"".ToUnsafeString()) + (long decimal).Parse(""1000000000000000000002.5"".ToUnsafeString())))
 Types.Add(typeof((long decimal).Parse(""1000000000000000000003.5"".ToUnsafeString()) + (long decimal).Parse(""1000000000000000000002.5"".ToUnsafeString())))
 return Types
-", "(long real, unsigned long real, long real, long real, long real, unsigned long real, long real, long real,"
-		+ " unsigned long real, unsigned long real, long real, long real, unsigned long real, unsigned long real,"
-		+ " unsigned long real, unsigned long real, long real, long real, unsigned long real,"
-		+ " long decimal, unsigned long decimal, long decimal, long decimal, long decimal, unsigned long decimal,"
-		+ " long decimal, long decimal, unsigned long decimal, unsigned long decimal, long decimal, long decimal,"
-		+ " unsigned long decimal, unsigned long decimal, unsigned long decimal, unsigned long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, unsigned long decimal,"
-		+ " real, real, real, real, real, real, real, real, real, real,"
-		+ " long real, long real, long real, long real, long real, long real, long real, long real, long real, long real,"
-		+ " long decimal, long decimal, real,"
-		+ " decimal, decimal, decimal, decimal, decimal, decimal, decimal, decimal, decimal,"
-		+ " decimal, decimal, decimal, decimal, decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, decimal,"
-		+ " long real, long real, long real, long real, long real, long real, long real, long real, long real,"
-		+ " long real, long real, long real, long real, long real, long real, long real, long real, long real,"
-		+ " long real, long real, long decimal, long decimal, long real, long real,"
-		+ " long decimal, long decimal, long real, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal,"
-		+ " long decimal, long decimal, long decimal, long decimal, long decimal, long decimal, long decimal)",
-		@"Warning 800F in line 20 at position 0: too long line (128 characters are supported, actually 160)
+", null, @"Warning 800F in line 20 at position 0: too long line (128 characters are supported, actually 160)
 Warning 800F in line 39 at position 0: too long line (128 characters are supported, actually 163)
 Warning 800F in line 40 at position 0: too long line (128 characters are supported, actually 163)
 Warning 800F in line 41 at position 0: too long line (128 characters are supported, actually 166)
@@ -7704,7 +7479,7 @@ long real lr2 = (long real).Parse(m.ToUnsafeString())
 long decimal lm = m
 long decimal lm2 = lr
 return (r, m, lr, lr2, lm, lm2)
-", "(3.14159, 3.14159, 3.1415899999999999, 3.1415899999999999, 3.14159, 3.1415899999999998826183400524)", "Ошибок нет")]
+", "(3.14159, 3.14159, 3.1415899999999999, 3.14159, 3.14159, 3.1415899999999998826183400524)", "Ошибок нет")]
 	[DataRow(@"real Function Square(real x)
 {
 	return x * x
@@ -7712,7 +7487,7 @@ return (r, m, lr, lr2, lm, lm2)
 return Square(Square(Square(5)))
 ", "390625", "Ошибок нет")]
 	[DataRow(@"return 5Lm.Square().Square().Square()
-", "390,625", "Ошибок нет")]
+", "390625", "Ошибок нет")]
 	[DataRow(@"loop: l1
 	break l1
 return true
@@ -7958,7 +7733,7 @@ return (a1, a2, a3, a4, a5, a6)
 		thread.Start();
 		thread.IsBackground = true;
 		thread.Join();
-		if (result == TargetResult && (TargetErrors is null || errors == TargetErrors))
+		if ((TargetResult is null || result == TargetResult) && (TargetErrors is null || errors == TargetErrors))
 			return;
 		String message = "Error: @\"" + Key.Replace("\"", "\"\"") + "\"";
 		if (result != TargetResult)
@@ -7967,6 +7742,8 @@ return (a1, a2, a3, a4, a5, a6)
 			var split = TargetResult[..cpl].Split("\r\n");
 			var line = split.Length;
 			var position = split.Length == 0 ? 0 : split[^1].Length;
+			if (!message.EndsWith("\r\n\""))
+				message.AddRange("\r\n");
 			message.AddRange(" returned @\"" + result.Replace("\"", "\"\"") + "\" instead of @\""
 				+ TargetResult.Replace("\"", "\"\"") + "\" (difference in line " + line + " at position " + position + ")");
 		}

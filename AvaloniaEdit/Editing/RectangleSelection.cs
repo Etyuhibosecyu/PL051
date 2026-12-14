@@ -353,7 +353,7 @@ public sealed class RectangleSelection : Selection
 	/// </summary>
 	public const string RectangularSelectionDataType = "AvalonEditRectangularSelection";
 
-	public override Avalonia.Input.DataTransfer CreateDataObject(TextArea textArea)
+	public override DataTransfer CreateDataObject(TextArea textArea)
 	{
 		var data = base.CreateDataObject(textArea);
 

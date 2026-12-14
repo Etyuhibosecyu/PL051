@@ -378,7 +378,7 @@ public class TextEditor : TemplatedControl, ITextEditorComponent
 	/// <summary>
 	/// Specifies whether the user can change the text editor content.
 	/// Setting this property will replace the
-	/// <see cref="Editing.TextArea.ReadOnlySectionProvider">TextArea.ReadOnlySectionProvider</see>.
+	/// <see cref="TextArea.ReadOnlySectionProvider">TextArea.ReadOnlySectionProvider</see>.
 	/// </summary>
 	public bool IsReadOnly
 	{

@@ -138,7 +138,7 @@ internal sealed class Deque<T> : ICollection<T>
 		}
 	}
 
-	System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+	IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
 	bool ICollection<T>.IsReadOnly => false;
 

@@ -564,7 +564,7 @@ public partial class MainParsing : LexemStream
 	private bool Class()
 	{
 		if (!CheckBlockToJump(nameof(Class))
-			|| !System.Enum.TryParse<BlockType>(blocksToJump[blocksToJumpPos].Type.ToString(), out var blockType))
+			|| !System.Enum.TryParse<BlockType>(blocksToJump[blocksToJumpPos].Type.AsSpan(), out var blockType))
 			return _SuccessStack[_Stackpos] = false;
 		_TBStack[_Stackpos] = new(blocksToJump[blocksToJumpPos].Type,
 			new(blocksToJump[blocksToJumpPos].Name, pos, pos + 1, container));
@@ -581,7 +581,7 @@ public partial class MainParsing : LexemStream
 		TransformErrorMessage2();
 		pos = registeredTypes[registeredTypesPos].End;
 		return CheckOpeningBracketAndAddTask(nameof(ClassMain), nameof(ClassClosing),
-			System.Enum.Parse<BlockType>(blocksToJump[blocksToJumpPos].Type.ToString()),
+			System.Enum.Parse<BlockType>(blocksToJump[blocksToJumpPos].Type.AsSpan()),
 			registeredTypes[registeredTypesPos++].Name);
 		void CheckSuccess()
 		{
@@ -1523,10 +1523,10 @@ public partial class MainParsing : LexemStream
 		}
 		if (treeBranch is null)
 			containerProperties.Add(name, new(NStarType, attributes, []));
-		else if (treeBranch.Length == 0 && MainParsing.TryParse(treeBranch.Name.ToString(), out var value))
+		else if (treeBranch.Length == 0 && MainParsing.TryParse(treeBranch.Name.AsSpan(), out var value))
 			containerProperties.Add(name, new(NStarType, attributes, value.ToString(true)));
 		else if (treeBranch.Name == "Expr" && treeBranch.Length == 1 && treeBranch[0].Length == 0
-			&& MainParsing.TryParse(treeBranch[0].Name.ToString(), out value))
+			&& MainParsing.TryParse(treeBranch[0].Name.AsSpan(), out value))
 			containerProperties.Add(name, new(NStarType, attributes, value.ToString(true)));
 		else
 			containerProperties.Add(name, new(NStarType, attributes, []));
@@ -1571,14 +1571,14 @@ public partial class MainParsing : LexemStream
 		}
 		if (treeBranch is null)
 			containerConstants.Add(name, new(NStarType, attributes, new(NullString, 0, [])));
-		else if (treeBranch.Length == 0 && MainParsing.TryParse(treeBranch.Name.ToString(), out var value))
+		else if (treeBranch.Length == 0 && MainParsing.TryParse(treeBranch.Name.AsSpan(), out var value))
 			containerConstants.Add(name, new(NStarType, attributes, new(value.ToString(true),
 				treeBranch.Pos, treeBranch.Container)
 			{
 				Extra = value.GetNStarType()
 			}));
 		else if (treeBranch.Name == "Expr" && treeBranch.Length == 1 && treeBranch[0].Length == 0
-			&& MainParsing.TryParse(treeBranch[0].Name.ToString(), out value))
+			&& MainParsing.TryParse(treeBranch[0].Name.AsSpan(), out value))
 			containerConstants.Add(name, new(NStarType, attributes, new(value.ToString(true),
 				treeBranch.Pos, treeBranch.Container)
 			{
@@ -1647,7 +1647,7 @@ public partial class MainParsing : LexemStream
 			_PosStack[_Stackpos] = ++pos;
 			return true;
 		}
-		var newTask = lexems[pos].String.ToString() switch
+		var newTask = lexems[pos].String.AsSpan() switch
 		{
 			"if" or "else" => nameof(Condition),
 			Repeat or WhileString => nameof(WhileRepeat),
@@ -3155,7 +3155,7 @@ public partial class MainParsing : LexemStream
 			return IncreaseStack(newTask, currentTask: currentTask, applyCurrentTask: true);
 		}
 		if (treeBranch is not null && treeBranch.Name == nameof(Hypername) && treeBranch.Length == 1
-			&& (!WordRegex().IsMatch(treeBranch[0].Name.ToString())
+			&& (!WordRegex().IsMatch(treeBranch[0].Name.AsSpan())
 			|| BasicExprKeywordsAndOperators.Contains(treeBranch[0].Name.ToString())
 			&& (treeBranch[0].Name != "List" || treeBranch[0].Length != 0 || IsCurrentLexemOperator("=>"))
 			|| treeBranch[0].Length != 0))
@@ -3486,15 +3486,12 @@ public partial class MainParsing : LexemStream
 		}
 		else if (IsCurrentLexemOther(OpeningRound))
 		{
-			if (!task.StartsWith(HypernameNotCall))
-			{
-				pos++;
-				_TBStack[_Stackpos]?.Add(new("Call", pos - 1, pos, container));
-				return IncreaseStack("List", currentTask: nameof(HypernameCall), pos_: pos, applyPos: true,
-					applyCurrentTask: true, applyCurrentErl: success);
-			}
-			else
+			if (task.StartsWith(HypernameNotCall))
 				return _SuccessStack[_Stackpos] = false;
+			pos++;
+			_TBStack[_Stackpos]?.Add(new("Call", pos - 1, pos, container));
+			return IncreaseStack("List", currentTask: nameof(HypernameCall), pos_: pos, applyPos: true,
+				applyCurrentTask: true, applyCurrentErl: success);
 		}
 		else if (IsCurrentLexemOther(OpeningSquare))
 		{
@@ -3518,6 +3515,11 @@ public partial class MainParsing : LexemStream
 				_TBStack[_Stackpos] = null;
 				_SuccessStack[_Stackpos + 1] = false;
 				return true;
+			}
+			else if (_TBStack[_Stackpos] is not null && _Stackpos != 0 && _TBStack[_Stackpos]!.Name == nameof(Hypername)
+				&& _TBStack[_Stackpos]!.Length >= 2 && _TBStack[_Stackpos]![^1].Name == "Call")
+			{
+				_TBStack[_Stackpos] = new(nameof(Hypername), _TBStack[_Stackpos]!);
 			}
 			return IncreaseStack(task.StartsWith(HypernameNotCall) ? HypernameNotCall : nameof(Hypername),
 				currentTask: task.StartsWith(HypernameNotCall) ? HypernameNotCallClosing : HypernameClosing,
@@ -3550,7 +3552,7 @@ public partial class MainParsing : LexemStream
 
 	private bool Type()
 	{
-		var constraints = task.ToString() switch
+		var constraints = task.AsSpan() switch
 		{
 			nameof(TypeConstraints.BaseClassOrInterface) => TypeConstraints.BaseClassOrInterface,
 			nameof(TypeConstraints.NotAbstract) => TypeConstraints.NotAbstract,
@@ -3583,7 +3585,7 @@ public partial class MainParsing : LexemStream
 			pos = blocksToJump[blocksToJumpPos].End;
 			var unnamedIndex = (container.Length == 0) ? globalUnnamedIndex : container.Peek().UnnamedIndex;
 			if (!(C.UnnamedTypeStartIndexes.TryGetValue(container, out var containerStartIndexes)
-				&& containerStartIndexes.Find(x => int.TryParse(x[1..].ToString(), out var otherUnnamedIndex)
+				&& containerStartIndexes.Find(x => int.TryParse(x[1..].AsSpan(), out var otherUnnamedIndex)
 				&& otherUnnamedIndex == unnamedIndex) is var startIndex && startIndex is not null
 				&& C.UserDefinedTypes.TryGetValue((container, startIndex), out var userDefinedType)))
 				return _SuccessStack[_Stackpos] = false;
@@ -4426,7 +4428,7 @@ public partial class MainParsing : LexemStream
 		{
 			if (_ExtraStack[_Stackpos - 1] is not BranchCollection typeParts)
 				_ExtraStack[_Stackpos - 1] = typeParts = [];
-			typeParts.Add(MainParsing.TryParse(targetBranch.Name.ToString(), out var value)
+			typeParts.Add(MainParsing.TryParse(targetBranch.Name.AsSpan(), out var value)
 				? new(value.ToString(true), targetBranch.Pos, []) : treeBranch);
 			_PosStack[_Stackpos] = ++pos;
 			if (treeBranch.Length != 0 && targetBranch.Extra is NStarType ReturnNStarType)
@@ -4703,7 +4705,7 @@ public partial class MainParsing : LexemStream
 		TreeBranch branch = new("type", pos - 1, container) { Extra = InnerNStarType };
 		if (collectionTypes[^1] == TupleName && TypeEqualsToPrimitive(InnerNStarType, TupleName, false)
 			&& InnerNStarType.ExtraTypes.Length == 2 && InnerNStarType.ExtraTypes[1].Name != "type"
-			&& int.TryParse(InnerNStarType.ExtraTypes[1].Name.ToString(), out _))
+			&& int.TryParse(InnerNStarType.ExtraTypes[1].Name.AsSpan(), out _))
 			types.Add(branch);
 		else if (itemName != [])
 		{
@@ -4780,7 +4782,7 @@ public partial class MainParsing : LexemStream
 			GenerateUnexpectedEndOfTypeError(ref errors);
 			return _SuccessStack[_Stackpos] = false;
 		}
-		else if (lexems[pos].Type == LexemType.Int && int.TryParse(lexems[pos].String.ToString(), out var number))
+		else if (lexems[pos].Type == LexemType.Int && int.TryParse(lexems[pos].String.AsSpan(), out var number))
 		{
 			if (number == 0)
 				GenerateMessage(0x8004, pos, false);
@@ -4955,7 +4957,7 @@ public partial class MainParsing : LexemStream
 			pos++;
 			_TBStack[_Stackpos] = new(s, pos - 1, pos, container)
 			{
-				Extra = s.ToString() switch
+				Extra = s.AsSpan() switch
 				{
 					NullString => NullType,
 					"true" or False => BoolType,
@@ -5068,7 +5070,7 @@ public partial class MainParsing : LexemStream
 		}
 		else if (IsCurrentLexemOther(OpeningFigure)
 			&& C.UnnamedTypeStartIndexes.TryGetValue(container, out var containerStartIndexes)
-			&& containerStartIndexes.Find(x => int.TryParse(x[1..].ToString(), out var otherUnnamedIndex)
+			&& containerStartIndexes.Find(x => int.TryParse(x[1..].AsSpan(), out var otherUnnamedIndex)
 			&& otherUnnamedIndex == ((container.Length == 0) ? globalUnnamedIndex : container.Peek().UnnamedIndex))
 			is var startIndex && startIndex is not null
 			&& C.UserDefinedTypes.ContainsKey((container, startIndex)))

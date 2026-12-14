@@ -17,7 +17,7 @@ public static class MemberConverters
 	public static String FunctionMapping(this BuiltInMemberCollections C, String function,
 		List<NStarType> parameterTypes, List<String>? parameters, String? typeParametersCache)
 	{
-		var result = function.ToString() switch
+		var result = function.AsSpan() switch
 		{
 			"Add" => parameterTypes.Length != 0 && GetSubtype(C, parameterTypes[0]) == NullType
 				&& !TypeEqualsToPrimitive(parameterTypes[0], TupleName, false)
@@ -112,7 +112,7 @@ public static class MemberConverters
 		return result;
 	}
 
-	public static String PropertyMapping(String property) => property.ToString() switch
+	public static String PropertyMapping(String property) => property.AsSpan() switch
 	{
 		"Infty" => nameof(double.PositiveInfinity),
 		nameof(double.NegativeInfinity) => [],

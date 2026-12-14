@@ -138,6 +138,8 @@ public class BuiltInMemberCollections
 
 	public static ImmutableArray<string> TernaryOperators { get; } = ImmutableArray.Create("?", "?=", "?>", "?<", "?>=", "?<=", "?!=");
 
+	public static ImmutableArray<string> LoopTypes { get; } = ImmutableArray.Create("loop", RepeatString, WhileString, WhileNot, LoopWhile, "for");
+
 	/// <summary>
 	/// Sorted by Container, then by Name, also contains Type and ExtraTypes.
 	/// </summary>
@@ -165,7 +167,8 @@ public class BuiltInMemberCollections
 		{ RealTypeName, typeof(double) }, { DecimalTypeName, typeof(decimal) },
 		{ UnsignedLongRealTypeName, typeof(UnsignedLongReal) }, { UnsignedLongDecimalTypeName, typeof(UnsignedLongDecimal) },
 		{ LongRealTypeName, typeof(LongReal) }, { LongDecimalTypeName, typeof(LongDecimal) },
-		{ ComplexTypeName, typeof(RedStarMath.Complex) },
+		{ ComplexTypeName, typeof(RedStarMath.Complex) }, { DeccomplexTypeName, typeof(Deccomplex) },
+		{ LongComplexTypeName, typeof(LongComplex) }, { LongDeccomplexTypeName, typeof(LongDeccomplex) },
 		{ RecursiveTypeName, typeof(Type) }, { StringTypeName, typeof(String) },
 		{ IndexTypeName, typeof(Index) }, { RangeTypeName, typeof(Range) },
 		{ "nint", typeof(nint) }, { "list", typeof(List<>) }, { "dynamic", typeof(void) }, { "var", typeof(void) },

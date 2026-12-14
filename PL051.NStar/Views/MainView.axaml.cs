@@ -97,14 +97,14 @@ public partial class MainView : UserControl
 			= (TopLevel.GetTopLevel(this)?.Height ?? 768) * 3 / 13;
 	}
 
-	private static string FunctionMappingBack(String function) => function.ToString() switch
+	private static string FunctionMappingBack(String function) => function.AsSpan() switch
 	{
 		nameof(function.AddRange) => "Add",
 		nameof(DateTime.IsDaylightSavingTime) => "IsSummertime",
 		_ => function.ToString(),
 	};
 
-	private static string PropertyMappingBack(String property) => property.ToString() switch
+	private static string PropertyMappingBack(String property) => property.AsSpan() switch
 	{
 		nameof(DateTime.UtcNow) => "UTCNow",
 		_ => property.ToString(),
@@ -234,7 +234,7 @@ public partial class MainView : UserControl
 			return;
 		var lineN = line.GetBeforeSetAfter(" at position ");
 		var position = line.GetBefore(": ");
-		if (!(int.TryParse(lineN.ToString(), out var y) && int.TryParse(position.ToString(), out var x)))
+		if (!(int.TryParse(lineN.AsSpan(), out var y) && int.TryParse(position.AsSpan(), out var x)))
 			return;
 		TextBoxInput.ScrollTo(y, x);
 		inputHighlightTarget = TextBoxInput.Document.Lines[y - 1].Offset + x;

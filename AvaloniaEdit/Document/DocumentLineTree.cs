@@ -722,6 +722,6 @@ namespace AvaloniaEdit.Document;
             }
         }
 
-	System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+	IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 	#endregion
 }
