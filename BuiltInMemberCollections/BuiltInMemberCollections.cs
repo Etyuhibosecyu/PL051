@@ -562,7 +562,7 @@ public class BuiltInMemberCollections
 				[new(SystemINumber, "x", ExtraTypesT, ParameterAttributes.None, [])])
 		},
 		{
-			"Fibonacci", new(NoExtraTypes, RealTypeName, NoExtraTypes, FunctionAttributes.Multiconst,
+			"Fibonacci", new(NoExtraTypes, LongLongTypeName, NoExtraTypes, FunctionAttributes.Multiconst,
 				[new(IntTypeName, "n", NoExtraTypes, ParameterAttributes.None, [])])
 		},
 		{

@@ -974,10 +974,10 @@ Error 4001 in line 2 at position 7: the identifier ""typename"" is not defined i
 	[DataRow(@"return Log(E, -i)
 ", "0-1.5707963267948966i", "Ошибок нет")]
 	[DataRow(@"return Log(i, i)
-", NullString, @"Error 4026 in line 1 at position 11: incompatibility between the type of the parameter of the call ""complex"" and the type of the parameter of the function ""real""
+", NullString, @"Error 4026 in line 1 at position 7: incompatibility between the type of the parameter of the call ""complex"" and the type of the parameter of the function ""real""
 ")]
 	[DataRow(@"return Log(i, -i)
-", NullString, @"Error 4026 in line 1 at position 11: incompatibility between the type of the parameter of the call ""complex"" and the type of the parameter of the function ""real""
+", NullString, @"Error 4026 in line 1 at position 7: incompatibility between the type of the parameter of the call ""complex"" and the type of the parameter of the function ""real""
 ")]
 	[DataRow(@"return ln (-5c)
 ", "1.6094379124341003+3.141592653589793i", "Ошибок нет")]
@@ -1057,11 +1057,11 @@ return Log(E, x)
 ", "0-1.5707963267948966i", "Ошибок нет")]
 	[DataRow(@"var x = i
 return Log(i, x)
-", NullString, @"Error 4026 in line 2 at position 11: incompatibility between the type of the parameter of the call ""complex"" and the type of the parameter of the function ""real""
+", NullString, @"Error 4026 in line 2 at position 7: incompatibility between the type of the parameter of the call ""complex"" and the type of the parameter of the function ""real""
 ")]
 	[DataRow(@"var x = -i
 return Log(i, x)
-", NullString, @"Error 4026 in line 2 at position 11: incompatibility between the type of the parameter of the call ""complex"" and the type of the parameter of the function ""real""
+", NullString, @"Error 4026 in line 2 at position 7: incompatibility between the type of the parameter of the call ""complex"" and the type of the parameter of the function ""real""
 ")]
 	[DataRow(@"var x = -5c
 return ln x
@@ -7639,6 +7639,136 @@ return true
 ", NullString, @"Warning 8022 in line 5 at position 6: the labeled loop is an internal technical feature of PL051 which should not be used in the user code
 Error 401B in line 3 at position 1: cannot find the loop with the label l1
 ")]
+	[DataRow(@"real Function F(real n)
+{
+	return n * n
+}
+return 3.14159r.F()
+", "9.869587728099999", "Ошибок нет")]
+	[DataRow(@"real Function F(unsigned int n)
+{
+	if (n <= 0)
+		return 1
+	return n * (n - 1).F()
+}
+return 100n.F()
+", "9.33262154439441E+157", @"Warning 8020 in line 5 at position 22: if you wanted to create an optimized recursion, make so many parameters in the call as in the function, without ""params"", otherwise the optimization will not work
+")]
+	[DataRow(@"real Function Add(int x, int y)
+{
+	return x + y
+}
+return 5n.Add(3)
+", "8", "Ошибок нет")]
+	[DataRow(@"real Function Add(int x, int y)
+{
+	return x + y
+}
+return 5n.Add(3.5)
+", NullString, @"Error 4027 in line 5 at position 14: the conversion from the type ""real"" to the type ""int"" is possible only in the function return, not in the direct assignment and not in the call
+")]
+	[DataRow(@"using System.Collections
+Class MyClass : ListHashSet[int]
+{
+	null Function AddFive()
+	{
+		Add(5n)
+	}
+}
+MyClass set = new()
+set.Add(1)
+set.Add(3)
+set.AddFive()
+return set
+", "(1, 3, 5)", "Ошибок нет")]
+	[DataRow(@"using System.Collections
+Class MyClass : ListHashSet[int]
+{
+	null Function AddFive()
+	{
+		5n.Add()
+	}
+}
+MyClass set = new()
+set.Add(1)
+set.Add(3)
+set.AddFive()
+return set
+", "(1, 3, 5)", "Ошибок нет")]
+	[DataRow(@"return 10n.Clamp(0, 8).Fibonacci().Chain(50)
+", "(21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50)", "Ошибок нет")]
+	[DataRow(@"return (5n + 3n).Sqrt().ToString()
+", "\"2.8284271247461903\"", "Ошибок нет")]
+	[DataRow(@"using System.Collections
+Class MyClass : ListHashSet[int]
+{
+	null Function AddFive()
+	{
+		5n.Add()
+	}
+}
+MyClass set = new()
+set.Add(1)
+set.Add(3)
+set.AddFive().Add(1)
+return set
+", NullString, @"Error 4033 in line 12 at position 14: the type ""null"" does not contain member ""Add""
+")]
+	[DataRow(@"int Function Gcd(int a, int b)
+{
+	if (b == 0)
+		return a
+	return b.Gcd(a % b)
+}
+return 48n.Gcd(18)
+", "6", @"Warning 8020 in line 5 at position 16: if you wanted to create an optimized recursion, make so many parameters in the call as in the function, without ""params"", otherwise the optimization will not work
+")]
+	[DataRow(@"int Function Outer(int x)
+{
+	int Function Twice(int v)
+	{
+		return v * 2
+	}
+	return x.Twice()
+}
+return Outer(5)
+", "10", "Ошибок нет")]
+	[DataRow(@"int Function Add(int x, int y)
+{
+	return x + y
+}
+Class C
+{
+	int Function Add(int v)
+	{
+		return v * 10
+	}
+}
+C c = new()
+return (c.Add(3), 3n.Add(4))
+", "(30, 7)", "Ошибок нет")]
+	[DataRow(@"Class Node
+{
+	int Value
+	Node Next
+	int Function Sum(int acc)
+	{
+		if (Next is null)
+			return Value + acc
+		return Next.Sum(Value + acc)
+	}
+}
+IO Node Function Wrap(int n)
+{
+	if (n == 0)
+		return new()
+	Node node = new()
+	node.Value = n
+	node.Next = Wrap(n - 1)
+	return node
+}
+return Wrap(10000).Sum(0)
+", "50005000", "Ошибок нет")]
 	[DataRow(@"var x = 5
 return ++x
 ", NullString, "Error 2039 in line 2 at position 7: the prefix increment/decrement operators (\"++x\") were removed from PL051"

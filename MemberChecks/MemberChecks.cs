@@ -517,7 +517,9 @@ public static class MemberChecks
 		{
 			var foundIndex = functionOverload.Parameters
 				.FindIndex(x => typeName == x.Type || x.ExtraTypes.Contains(item: typeName));
-			if (foundIndex != callParameterTypes.Length - 1
+			if (foundIndex >= callParameterTypes.Length)
+				return new(GetBlockStack(typeName), NoBranches);
+			else if (foundIndex != callParameterTypes.Length - 1
 				|| (functionOverload.Parameters[foundIndex].Attributes & ParameterAttributes.Params)
 				!= ParameterAttributes.Params)
 				return callParameterTypes[foundIndex];
@@ -553,17 +555,19 @@ public static class MemberChecks
 		[MaybeNullWhen(false)] out UserDefinedMethodOverloads functions) =>
 		UserDefinedFunctionExists(C, container, name, parameterTypes, typeParameters, out functions, out _, out _);
 
-	public static bool UserDefinedFunctionExists(this BuiltInMemberCollections C, NStarType container, String name, List<NStarType> callParameterTypes,
-		List<NStarType> typeParameters, [MaybeNullWhen(false)] out UserDefinedMethodOverloads functions,
+	public static bool UserDefinedFunctionExists(this BuiltInMemberCollections C, NStarType container, String name,
+		List<NStarType> callParameterTypes, List<NStarType> typeParameters,
+		[MaybeNullWhen(false)] out UserDefinedMethodOverloads functions,
 		[MaybeNullWhen(false)] out BlockStack matchingContainer, out bool derived)
 	{
 		var mainType = container.MainType;
 		if (!(CheckContainer(mainType, C.UserDefinedMethods.ContainsKey, out matchingContainer)
 			&& C.UserDefinedMethods[matchingContainer].TryGetValue(name, out functions)))
 		{
-			if (C.UserDefinedTypes.TryGetValue(SplitType(mainType), out var userDefinedType))
+			if (C.UserDefinedTypes.TryGetValue(SplitType(mainType), out var userDefinedType)
+				|| C.UserDefinedTypes.TryGetValue(SplitType(matchingContainer), out userDefinedType))
 			{
-				if (userDefinedType.BaseType.Equals(default))
+				if (userDefinedType.BaseType.Equals(default) || userDefinedType.BaseType.Equals(NullType))
 				{
 					functions = null;
 					derived = false;
@@ -587,8 +591,8 @@ public static class MemberChecks
 		return ProcessUserDefinedMethod(C, container, callParameterTypes, functions);
 	}
 
-	private static bool ProcessUserDefinedMethod(this BuiltInMemberCollections C, NStarType container, List<NStarType> callParameterTypes,
-		UserDefinedMethodOverloads functions)
+	private static bool ProcessUserDefinedMethod(this BuiltInMemberCollections C, NStarType container,
+		List<NStarType> callParameterTypes, UserDefinedMethodOverloads functions)
 	{
 		var mainType = container.MainType;
 		(BlockStack Container, String Type) matchingType = default;
