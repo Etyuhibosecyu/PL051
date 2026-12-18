@@ -19,6 +19,7 @@ namespace PL051.NStar;
 
 public class LexemStream
 {
+	private const string RoundBracketDummy = "#RoundBracket#";
 	private protected readonly List<Lexem> lexems;
 	private protected readonly String input;
 	private protected List<String>? errors;
@@ -129,7 +130,7 @@ public class LexemStream
 		{
 			BlockStack container = new(nestedBlocksChain);
 			var unnamedIndex = (nestedBlocksChain.Length == 0) ? globalUnnamedIndex++ : nestedBlocksChain.Peek().UnnamedIndex++;
-			if (C.UserDefinedTypes.TryGetValue((container, "#RoundBracket#"), out var userDefinedType)
+			if (C.UserDefinedTypes.TryGetValue((container, RoundBracketDummy), out var userDefinedType)
 				&& C.UnnamedTypeStartIndexes.TryGetValue(container, out var containerStartIndexes)
 				&& containerStartIndexes.Find(x => int.TryParse(x.AsSpan(1..), out var otherUnnamedIndex)
 				&& otherUnnamedIndex == unnamedIndex) is var startIndex && startIndex is not null)
@@ -152,7 +153,7 @@ public class LexemStream
 			else
 			{
 				nestedBlocksChain.Pop();
-				C.UserDefinedTypes.Remove((new BlockStack(nestedBlocksChain), "#RoundBracket#"));
+				C.UserDefinedTypes.Remove((new BlockStack(nestedBlocksChain), RoundBracketDummy));
 				figureBk--;
 			}
 			pos++;
@@ -163,11 +164,6 @@ public class LexemStream
 
 	private void Using()
 	{
-		if (pos != 0)
-		{
-			GenerateMessage(0x9009, pos);
-			return;
-		}
 		pos++;
 		String name;
 		var names = new List<String>();
@@ -185,10 +181,7 @@ public class LexemStream
 			pos++;
 		}
 		else
-		{
-			GenerateMessage(0x900A, pos);
 			return;
-		}
 		if (NotImplementedNamespaces.Contains(name))
 		{
 			GenerateMessage(0x900B, pos, name);
@@ -204,6 +197,10 @@ public class LexemStream
 			GenerateMessage(0x900D, pos, name);
 			return;
 		}
+		else if (!IsCurrentLexemTerminator())
+		{
+			return;
+		}
 		else if (!(Namespaces.Contains(name) || IONamespaces.Contains(name) || ImportedNamespaces.Contains(name)))
 		{
 			GenerateMessage(0x900E, pos, name);
@@ -212,11 +209,6 @@ public class LexemStream
 		else if (!C.ExplicitlyConnectedNamespaces.TryAdd(name))
 		{
 			GenerateMessage(0x900F, pos, name);
-			return;
-		}
-		else if (!IsCurrentLexemTerminator())
-		{
-			GenerateMessage(0x9010, pos);
 			return;
 		}
 		lexems.Remove(..pos);
@@ -293,6 +285,16 @@ public class LexemStream
 				prevPos++;
 			}
 		}
+		else if (IsLexemKeyword(classKeywordPos, nameof(BlockType.Interface)))
+		{
+			blockType = BlockType.Interface;
+			attributes |= TypeAttributes.Interface;
+			if (lexems[prevPos].String.AsSpan() is Abstract or Sealed or Static)
+			{
+				GenerateMessage(0x0016, prevPos);
+				prevPos++;
+			}
+		}
 		else
 			attributes |= (TypeAttributes)AddOneOfAttributes(new() { { Static, TypeAttributes.Static },
 				{ Sealed, TypeAttributes.Sealed }, { Abstract, TypeAttributes.Abstract } });
@@ -309,7 +311,7 @@ public class LexemStream
 			return;
 		if (roundBracketAtStart)
 		{
-			name = "#RoundBracket#";
+			name = RoundBracketDummy;
 			prevPos = pos;
 			if (IsCurrentLexemOperator(":"))
 			{
@@ -396,7 +398,7 @@ public class LexemStream
 			return;
 		if (roundBracketAtStart)
 		{
-			name = "#RoundBracket#";
+			name = RoundBracketDummy;
 			prevPos = pos;
 			if (IsCurrentLexemOperator(":"))
 			{
@@ -446,7 +448,6 @@ public class LexemStream
 		{
 			GenerateMessage(0x0013, pos);
 			pos++;
-			var pos3 = pos;
 			while (pos < lexems.Length && (lexems[pos].Type == LexemType.Identifier
 				|| IsLexemOperator(pos, [".", ","]) || IsLexemOther(pos, ["(", ")", "[", "]"])))
 				pos++;
@@ -648,7 +649,7 @@ public class LexemStream
 				return;
 			}
 			else if (!((attributes & FunctionAttributes.New) == FunctionAttributes.Abstract ? IsCurrentLexemOther("\r\n")
-				: IsCurrentLexemOther("{")
+				: IsCurrentLexemOperator("=>") || IsCurrentLexemOther("{")
 				|| pos + 1 < lexems.Length && IsCurrentLexemOther("\r\n") && IsLexemOther(pos + 1, "{")))
 				GenerateMessage(0x000E, pos);
 		}
@@ -837,7 +838,7 @@ public class LexemStream
 
 	private bool IsClass() => nestedBlocksChain.Length != 0 && nestedBlocksChain.TryPeek(out var block)
 		&& (block.BlockType is BlockType.Class or BlockType.Struct || block.BlockType == BlockType.Unnamed
-		&& C.UserDefinedTypes.ContainsKey((new(nestedBlocksChain.SkipLast(1)), "#RoundBracket#")));
+		&& C.UserDefinedTypes.ContainsKey((new(nestedBlocksChain.SkipLast(1)), RoundBracketDummy)));
 
 	private bool IsStatic() =>
 		(C.UserDefinedTypes[SplitType(nestedBlocksChain)].Attributes & TypeAttributes.Static) == TypeAttributes.Static;
@@ -935,12 +936,18 @@ public class LexemStream
 		if (IsEnd())
 			return;
 		if (!(blockType == BlockType.Function && (attributes & FunctionAttributes.New) == FunctionAttributes.Abstract
-			|| blockType == BlockType.Struct && IsLexemOther(pos - 1, ")")))
+			|| blockType == BlockType.Struct && IsLexemOther(pos - 1, ")")) && (IsCurrentLexemOther("{")
+			|| pos + 1 < lexems.Length && IsCurrentLexemOther("\r\n") && IsLexemOther(pos + 1, "{")))
 		{
 			nestedBlocksChain.Push(new(blockType, name, 1));
 			figureBk++;
 		}
 		action();
+		if (IsCurrentLexemOperator("=>"))
+		{
+			pos++;
+			return;
+		}
 		while (IsLexemOtherNoEnd("\r\n"))
 			pos++;
 		if (!IsCurrentLexemOther("}"))
@@ -1030,10 +1037,8 @@ public class LexemStream
 
 	private bool IsPrevPosLexemKeyword(String string_) => IsLexemKeyword(prevPos, string_);
 
-	private protected static bool IsValidBaseClass(TypeAttributes attributes)
-		=> (attributes & (TypeAttributes.Sealed | TypeAttributes.Abstract
-		| TypeAttributes.Static | TypeAttributes.Struct | TypeAttributes.Enum
-		| TypeAttributes.Delegate)) is TypeAttributes.None or TypeAttributes.Abstract;
+	private protected static bool IsValidBaseClass(TypeAttributes attributes) =>
+		(attributes & TypeAttributes.Delegate) is TypeAttributes.None or TypeAttributes.Abstract or TypeAttributes.Interface;
 
 	public static implicit operator LexemStream((List<Lexem> Lexems, String String, List<String> ErrorsList,
 		int ErrorOccurred) x) => new(x.Lexems, x.String, x.ErrorsList, x.ErrorOccurred);

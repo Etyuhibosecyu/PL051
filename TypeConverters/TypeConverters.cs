@@ -902,7 +902,7 @@ public static class TypeConverters
 					destExpr = (String?)srcExpr;
 				return true;
 			}
-			else if (SourceDepth <= DestinationDepth
+			else if (SourceDepth == 0
 				&& TypesAreCompatible(C, SourceLeafType, DestinationLeafType, out warning, null, out _, out _) && !warning)
 			{
 				var toInsert = ((String)nameof(TypeConverters)).Add('.').AddRange(nameof(ListWithSingle)).Add('(')
@@ -927,6 +927,46 @@ public static class TypeConverters
 					srcExpr.AddRange(((String)")").Repeat(DestinationDepth - SourceDepth));
 					destExpr = srcExpr;
 				}
+				if (destinationTypeString is "System."
+					+ nameof(ReadOnlySpan<>) or "System." + nameof(Span<>))
+					srcExpr.Add('.').AddRange(nameof(srcExpr.AsSpan)).AddRange("()");
+				if (destinationTypeString is "System.Unsafe."
+					+ nameof(ReadOnlyMemory<>) or "System.Unsafe." + nameof(Memory<>))
+					srcExpr.Add('.').AddRange(nameof(srcExpr.AsMemory)).AddRange("()");
+				return true;
+			}
+			else if (SourceDepth <= DestinationDepth
+				&& TypesAreCompatible(C, SourceLeafType, DestinationLeafType, out warning, null, out _, out _) && !warning)
+			{
+				var toInsert = ((String)nameof(TypeConverters)).Add('.').AddRange(nameof(ListWithSingle)).Add('(')
+					.Repeat(DestinationDepth - SourceDepth);
+				if (srcExpr is null)
+				{
+					destExpr = null;
+					return true;
+				}
+				if (!SourceLeafType.Equals(DestinationLeafType))
+				{
+					var depthIncreaser = ((String)".").AddRange(nameof(RedStarLinq.ToList)).Add('(').AddRange("x => x");
+					srcExpr.AddRange(depthIncreaser.Repeat(SourceDepth));
+				}
+				if (!SourceLeafType.Equals(DestinationLeafType) && TypeIsPrimitive(SourceLeafType.MainType)
+					&& TypeIsPrimitive(DestinationLeafType.MainType) && SourceLeafType.MainType.Peek().Name != StringTypeName
+					&& DestinationLeafType.MainType.Peek().Name != StringTypeName)
+				{
+					srcExpr.RemoveAt(^1).AddRange(AdaptTerminalType("x", SourceLeafType, DestinationLeafType));
+					srcExpr.Insert(0, toInsert);
+					srcExpr.AddRange(((String)")").Repeat(DestinationDepth - SourceDepth));
+					destExpr = srcExpr;
+				}
+				else
+				{
+					srcExpr.Insert(0, toInsert);
+					srcExpr.AddRange(((String)")").Repeat(DestinationDepth - SourceDepth));
+					destExpr = srcExpr;
+				}
+				if (!SourceLeafType.Equals(DestinationLeafType))
+					srcExpr.AddRange(new(')', SourceDepth));
 				if (destinationTypeString is "System."
 					+ nameof(ReadOnlySpan<>) or "System." + nameof(Span<>))
 					srcExpr.Add('.').AddRange(nameof(srcExpr.AsSpan)).AddRange("()");
@@ -1048,7 +1088,7 @@ public static class TypeConverters
 			return true;
 		}
 		if (C.UserDefinedTypes.TryGetValue(SplitType(sourceType.MainType), out var userDefinedType)
-			&& userDefinedType.BaseType != NullType && TypesAreCompatible(C, userDefinedType.BaseType, destinationType,
+			&& userDefinedType.BaseTypes[0] != NullType && TypesAreCompatible(C, userDefinedType.BaseTypes[0], destinationType,
 			out warning, srcExpr, out destExpr, out extraMessage))
 			return true;
 		if (!BuiltInMemberCollections.ImplicitConversions.TryGetValue(sourceType.MainType, out var containerConversions))

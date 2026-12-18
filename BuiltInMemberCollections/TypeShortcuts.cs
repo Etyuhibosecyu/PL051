@@ -2,7 +2,7 @@
 
 namespace PL051.NStar;
 
-public record struct UserDefinedType(ExtendedRestrictions Restrictions, TypeAttributes Attributes, NStarType BaseType, BranchCollection Decomposition);
+public record struct UserDefinedType(ExtendedRestrictions Restrictions, TypeAttributes Attributes, List<NStarType> BaseTypes, BranchCollection Decomposition);
 public record struct TempType(String Name, TypeAttributes Attributes, NStarType BaseType, int StartPos, int EndPos);
 public record struct UserDefinedProperty(NStarType NStarType, PropertyAttributes Attributes, String DefaultValue);
 public record struct UserDefinedConstant(NStarType NStarType, ConstantAttributes Attributes, TreeBranch DefaultValue);
@@ -53,13 +53,13 @@ public class BlocksToJump : List<(BlockStack Container, String Type, String Name
 public class ExtendedTypesCollection(G.IComparer<(BlockStack Container, String Type)> comparer) : SortedDictionary<(BlockStack Container, String Type), (ExtendedRestrictions Restrictions, TypeAttributes Attributes)>(comparer)
 {
 }
-public class TypeVariables : SortedDictionary<String, NStarType>
+public class TypeVariables : SortedDictionary<String, (NStarType Type, bool Using)>
 {
 	public TypeVariables() : base()
 	{
 	}
 
-	public TypeVariables(G.IDictionary<String, NStarType> dictionary) : base(dictionary)
+	public TypeVariables(G.IDictionary<String, (NStarType Type, bool Using)> dictionary) : base(dictionary)
 	{
 	}
 }
@@ -141,6 +141,13 @@ public interface IClass { }
 public interface IImitator
 {
 	public MpzT Equivalent { get; }
+}
+
+public struct RefBox<T>(T value)
+{
+	private T Value = value;
+	public readonly T Get() => Value;
+	public void Set(T value) => Value = value;
 }
 
 public class TZeroImitator : IImitator

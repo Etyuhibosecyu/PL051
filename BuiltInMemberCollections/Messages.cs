@@ -39,7 +39,7 @@ public static class Messages
 			0x0013 => "the record cannot be derived",
 			0x0014 => "the record must have the parameter list, at least empty one",
 			0x0015 => "end of the line must follow the record declaration",
-			0x0016 => "the struct declaration cannot contain the keywords \"abstract\", \"sealed\" or \"static\"",
+			0x0016 => "the struct or interface declaration cannot contain the keywords \"abstract\", \"sealed\" or \"static\"",
 			0x0017 => "the struct members cannot be abstract",
 			0x0018 => "to large or too small literal for this type suffix;"
 				+ $" there is allowed from {parameters[0]} to {parameters[1]}",
@@ -122,6 +122,8 @@ public static class Messages
 				+ " use the list for more ones",
 			0x2043 => $"the singular tuple of type {parameters[0]} is under development; use the list for that type",
 			0x2044 => "the labeled loop cannot have the condition",
+			0x2045 => "the property cannot have the explicit access methods and the automatic ones at the same time",
+			0x2046 => "the constant cannot have the explicit access methods",
 			0x2048 => "goto is a bad operator, it worsens the organization of the code;" +
 				" PL051 refused from its using intentionally",
 			0x4000 => $"internal compiler error #{parameters[0]}",
@@ -218,6 +220,7 @@ public static class Messages
 			0x4043 => $"incorrect parameter #{parameters[0]} of the lambda expression",
 			0x4044 => "incorrect type of the lambda expression",
 			0x4045 => $"this lambda must have {parameters[0]} parameters",
+			0x4046 => $"this expression is not a function or a delegate, cannot call it",
 			0x4050 => "this expression must be constant but it isn't",
 			0x4051 => "this expression must be constant but it isn't; const functions are under development",
 			0x4052 => "cannot assign a value to the constant",
@@ -242,6 +245,8 @@ public static class Messages
 				+ " in the constructor the type \"" + parameters[0] + "\"; consider reordering the class members,"
 				+ " especially placing the properties before the constructors",
 			0x4070 => $"the property \"{parameters[0]}\" is get-only and cannot be set",
+			0x4071 => "the type used for the variable declared with the \"using\" keyword"
+				+ " must implement the IDisposable interface",
 			0x4080 => $"the operator \"{parameters[0]}\" cannot be used in this context",
 			0x4081 => $"the second operand of the operator \"{parameters[0]}\" must be of the type, convertible to int",
 			0x4082 => "the index operator and the range operator work only with the positive numbers",

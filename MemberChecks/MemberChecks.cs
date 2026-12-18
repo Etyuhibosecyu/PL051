@@ -31,7 +31,7 @@ public static class MemberChecks
 			return ProcessProperty(C, container, ref property);
 		}
 		else if (C.UserDefinedTypes.TryGetValue(SplitType(container.MainType), out var userDefinedType)
-			&& PropertyExists(C, userDefinedType.BaseType, name, @static, out property))
+			&& PropertyExists(C, userDefinedType.BaseTypes[0], name, @static, out property))
 			return ProcessProperty(C, container, ref property);
 		var containerType = SplitType(container.MainType);
 		if (!C.TypeExists(containerType, out var netType))
@@ -100,10 +100,10 @@ public static class MemberChecks
 			return true;
 		}
 		else if (CheckContainer(container, x => C.UserDefinedTypes.TryGetValue(SplitType(x), out userDefinedType),
-			out matchingContainer) && PropertyExists(C, userDefinedType.BaseType, name, @static, out property))
+			out matchingContainer) && PropertyExists(C, userDefinedType.BaseTypes[0], name, @static, out property))
 		{
 			inBase = true;
-			actualContainer = userDefinedType.BaseType.MainType;
+			actualContainer = userDefinedType.BaseTypes[0].MainType;
 			return true;
 		}
 		property = null;
@@ -155,7 +155,7 @@ public static class MemberChecks
 	{
 		List<G.KeyValuePair<String, UserDefinedProperty>> result = [];
 		if (C.UserDefinedTypes.TryGetValue(SplitType(container), out var userDefinedType))
-			result.AddRange(GetAllProperties(C, userDefinedType.BaseType.MainType));
+			result.AddRange(GetAllProperties(C, userDefinedType.BaseTypes[0].MainType));
 		if (C.UserDefinedProperties.TryGetValue(container, out var containerProperties))
 			foreach (var containerProperty in containerProperties)
 				result.Add(containerProperty);
@@ -178,12 +178,12 @@ public static class MemberChecks
 		}
 		else if (C.UserDefinedTypes.TryGetValue(SplitType(container.MainType), out var userDefinedType))
 		{
-			if (userDefinedType.BaseType.Equals(container))
+			if (userDefinedType.BaseTypes[0].Equals(container))
 			{
 				constant = null;
 				return false;
 			}
-			if (ConstantExists(C, userDefinedType.BaseType, name, out constant))
+			if (ConstantExists(C, userDefinedType.BaseTypes[0], name, out constant))
 				return true;
 		}
 		var containerType = SplitType(container.MainType);
@@ -220,7 +220,7 @@ public static class MemberChecks
 			return true;
 		}
 		else if (CheckContainer(container, x => C.UserDefinedTypes.TryGetValue(SplitType(x), out userDefinedType),
-			out matchingContainer) && ConstantExists(C, userDefinedType.BaseType, name, out constant))
+			out matchingContainer) && ConstantExists(C, userDefinedType.BaseTypes[0], name, out constant))
 		{
 			inBase = true;
 			return true;
@@ -542,9 +542,9 @@ public static class MemberChecks
 			return true;
 		else if (C.UserDefinedTypes.TryGetValue(SplitType(container), out var userDefinedType))
 		{
-			if (MethodExists(C, userDefinedType.BaseType, name))
+			if (MethodExists(C, userDefinedType.BaseTypes[0], name))
 				return true;
-			else if (UserDefinedFunctionExists(C, userDefinedType.BaseType.MainType, name))
+			else if (UserDefinedFunctionExists(C, userDefinedType.BaseTypes[0].MainType, name))
 				return true;
 		}
 		return false;
@@ -567,18 +567,18 @@ public static class MemberChecks
 			if (C.UserDefinedTypes.TryGetValue(SplitType(mainType), out var userDefinedType)
 				|| C.UserDefinedTypes.TryGetValue(SplitType(matchingContainer), out userDefinedType))
 			{
-				if (userDefinedType.BaseType.Equals(default) || userDefinedType.BaseType.Equals(NullType))
+				if (userDefinedType.BaseTypes[0].Equals(default) || userDefinedType.BaseTypes[0].Equals(NullType))
 				{
 					functions = null;
 					derived = false;
 					return false;
 				}
-				else if (MethodExists(C, userDefinedType.BaseType, name, callParameterTypes, typeParameters, out functions))
+				else if (MethodExists(C, userDefinedType.BaseTypes[0], name, callParameterTypes, typeParameters, out functions))
 				{
 					derived = true;
 					return true;
 				}
-				else if (UserDefinedFunctionExists(C, userDefinedType.BaseType, name, callParameterTypes, typeParameters,
+				else if (UserDefinedFunctionExists(C, userDefinedType.BaseTypes[0], name, callParameterTypes, typeParameters,
 					out functions, out matchingContainer, out derived))
 					return ProcessUserDefinedMethod(C, container, callParameterTypes, functions);
 			}
@@ -765,9 +765,9 @@ public static class MemberChecks
 			return false;
 		}
 		constructors = [.. temp_constructors,
-			.. ConstructorsExist(C, userDefinedType.BaseType, callParameterTypes, out var baseConstructors)
+			.. ConstructorsExist(C, userDefinedType.BaseTypes[0], callParameterTypes, out var baseConstructors)
 			? baseConstructors : [],
-			.. UserDefinedConstructorsExist(C, userDefinedType.BaseType, callParameterTypes, out baseConstructors)
+			.. UserDefinedConstructorsExist(C, userDefinedType.BaseTypes[0], callParameterTypes, out baseConstructors)
 			? baseConstructors : []];
 		(BlockStack Container, String Type) matchingType = default;
 		if (!CheckContainer(mainType, x => C.UserDefinedTypes.ContainsKey(matchingType = SplitType(x)), out _))

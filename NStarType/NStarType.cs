@@ -53,6 +53,8 @@ public readonly record struct NStarType(BlockStack MainType, BranchCollection Ex
 	public static readonly NStarType StringType = GetPrimitiveType(StringTypeName);
 	public static readonly NStarType IndexType = GetPrimitiveType(IndexTypeName);
 	public static readonly NStarType RangeType = GetPrimitiveType(RangeTypeName);
+	public static readonly NStarType IDisposableType = new(new(new(BlockType.Namespace, SystemName, 1),
+		new(BlockType.Interface, nameof(IDisposable), 1)), NoBranches);
 	public static readonly NStarType ExceptionType = new(new(new(BlockType.Namespace, SystemName, 1),
 		new(BlockType.Class, nameof(Exception), 1)), NoBranches);
 	public static readonly NStarType ChainType = new(new(new(BlockType.Namespace, SystemName, 1),
@@ -192,8 +194,15 @@ public readonly record struct NStarType(BlockStack MainType, BranchCollection Ex
 	public override readonly string ToString()
 	{
 		if (TypeEqualsToPrimitive(this, "list", false))
-			return "list(" + (ExtraTypes.Length == 2 ? ExtraTypes[0].ToShortString() : "") + ") "
-				+ ExtraTypes[^1].ToShortString();
+		{
+			string left = "list(", right = ") " + ExtraTypes[^1].ToShortString(), dimensions;
+			if (ExtraTypes.Length != 2)
+				return left + right;
+			else if (!int.TryParse(ExtraTypes[0].Name.AsSpan(), out var n))
+				return left + ExtraTypes[0].ToShortString() + right;
+			else
+				return left + n.ToString() + right;
+		}
 		else if (TypeEqualsToPrimitive(this, TupleName, false))
 		{
 			if (ExtraTypes.Length == 0 || ExtraTypes[0].Name != "type" || ExtraTypes[0].Extra is not NStarType prev)

@@ -6,6 +6,7 @@ global using static NStar.Core.Extents;
 global using static PL051.NStar.BuiltInMemberCollections;
 global using static PL051.NStar.NStarType;
 global using String = NStar.Core.String;
+using NStar.Dictionaries;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -58,8 +59,8 @@ public static class TypeChecks
 			}
 		}
 		if (C.Variables.TryGetValue(container, out var containerVariables)
-			&& containerVariables.TryGetValue(name, out var variableType))
-			return TypeIsPrimitive(variableType.MainType) && variableType.MainType.Peek().Name == RecursiveTypeName;
+			&& containerVariables.TryGetValue(name, out var variable))
+			return TypeIsPrimitive(variable.Type.MainType) && variable.Type.MainType.Peek().Name == RecursiveTypeName;
 		return C.UserDefinedProperties.TryGetValue(container, out var containerProperties)
 			&& containerProperties.TryGetValue(name, out var a)
 			&& TypeIsPrimitive(a.NStarType.MainType) && a.NStarType.MainType.Peek().Name == RecursiveTypeName
@@ -113,7 +114,7 @@ public static class TypeChecks
 			&& derived.MainType.TryPeek(out block) && block.BlockType == BlockType.Extra
 			&& CheckContainer(derived.MainType, stack => C.TempTypes.TryGetValue(stack, out var containerTempTypes)
 			&& containerTempTypes.Any(x => x.Name == block.Name && C.Variables.TryGetValue(stack, out var containerVariables)
-			&& containerVariables.TryGetValue(x.Name, out var VariableNStarType)
+			&& containerVariables.TryGetValue(x.Name, out var variable) && variable.Type is var VariableNStarType
 			&& VariableNStarType.MainType.Equals(RecursiveBlockStack) && VariableNStarType.ExtraTypes.Length == 1
 			&& VariableNStarType.ExtraTypes[0].Name == "type"
 			&& VariableNStarType.ExtraTypes[0].Extra is NStarType BaseNStarType
@@ -121,15 +122,16 @@ public static class TypeChecks
 			return true;
 		if (IsEqualOrDerivedNetType(C, derived, @base))
 			return true;
-		var type = derived;
-		while (!type.Equals(NullType))
-		{
-			if (!C.UserDefinedTypes.TryGetValue(SplitType(derived.MainType), out var userDefinedType))
-				return false;
-			type = userDefinedType.BaseType;
-			if (type.MainType.Equals(@base.MainType))
+		if (!C.UserDefinedTypes.TryGetValue(SplitType(derived.MainType), out var userDefinedType))
+			return false;
+#pragma warning disable IDE0079 // Удалить ненужное подавление
+#pragma warning disable S3267
+		foreach (var type in userDefinedType.BaseTypes)
+			if (IsEqualOrDerived(C, ReplaceRestrictions(type, derived, userDefinedType.Restrictions.ToList(x => x.Name)),
+				@base))
 				return true;
-		}
+#pragma warning restore S3267
+#pragma warning restore IDE0079 // Удалить ненужное подавление
 		return false;
 	}
 
@@ -225,10 +227,15 @@ public static class TypeChecks
 			return true;
 		else if (C.UserDefinedTypes.TryGetValue(SplitType(container.MainType), out var userDefinedType))
 		{
-			if (userDefinedType.BaseType.Equals(container))
+			if (userDefinedType.BaseTypes[0].Equals(container))
 				return false;
-			if (IsGUIType(C, userDefinedType.BaseType))
-				return true;
+#pragma warning disable IDE0079 // Удалить ненужное подавление
+#pragma warning disable S3267
+			foreach (var type in userDefinedType.BaseTypes)
+				if (IsGUIType(C, type))
+					return true;
+#pragma warning restore S3267
+#pragma warning restore IDE0079 // Удалить ненужное подавление
 		}
 		return false;
 	}
@@ -323,6 +330,54 @@ public static class TypeChecks
 	public static bool IsReservedMember(BlockStack type, String member) => ReservedMembers.TryGetValue(type, out var containerMembers)
 			&& containerMembers.Contains(member);
 
+	public static NStarType ReplaceRestrictions(NStarType sourceType, NStarType targetType,
+		List<String> sourceRestrictions)
+	{
+		if (sourceType.MainType.TryPeek(out var block) && block.BlockType == BlockType.Extra
+			&& sourceRestrictions.Contains(block.Name))
+			return targetType;
+		var map = new Dictionary<string, NStarType>(StringComparer.Ordinal);
+		foreach (var x in targetType.ExtraTypes)
+			FillMap(x);
+		return new(sourceType.MainType, new(sourceType.ExtraTypes.Convert(Substitute)));
+		void FillMap(TreeBranch branch)
+		{
+			for (var i = 0; i < sourceRestrictions.Length; i++)
+			{
+				if (branch.Name == "type" && branch.Extra is NStarType NStarType)
+					map[sourceRestrictions[i].ToString()] = NStarType;
+				if (i >= branch.Length)
+					return;
+				foreach (var x in branch.Elements)
+					FillMap(x);
+			}
+		}
+		TreeBranch Substitute(TreeBranch branch)
+		{
+			if (branch.Name == "type" && branch.Extra is NStarType NStarType)
+			{
+				if (NStarType.MainType.TryPeek(out var block) && block.BlockType == BlockType.Extra
+					&& map.TryGetValue(block.Name.ToString(), out var replacement))
+					return new("type", 0, []) { Extra = replacement.Copy() };
+				return new("type", 0, [])
+				{
+					Extra = new NStarType(NStarType.MainType, new(NStarType.ExtraTypes.Convert(Substitute)))
+				};
+			}
+			var newElements = branch.Elements.ToList(Substitute);
+			if (branch.Extra is not NStarType ExtraNStarType)
+				return new(branch.Name, newElements, branch.Container) { Extra = branch.Extra };
+			else if (ExtraNStarType.MainType.TryPeek(out var block) && block.BlockType == BlockType.Extra
+				&& map.TryGetValue(block.Name.ToString(), out var replacement))
+				return new(branch.Name, newElements, branch.Container) { Extra = replacement.Copy() };
+			else
+				return new(branch.Name, newElements, branch.Container)
+				{
+					Extra = new NStarType(ExtraNStarType.MainType, new(ExtraNStarType.ExtraTypes.Convert(Substitute)))
+				};
+		}
+	}
+
 	public static bool TryGetSingularTupleSizeLimit(this BuiltInMemberCollections C, NStarType type, [MaybeNullWhen(false)] out int limit)
 	{
 		if (type.Equals(BoolType))
@@ -359,8 +414,8 @@ public static class TypeChecks
 		}
 		else if (block.BlockType == BlockType.Enum
 			&& C.UserDefinedTypes.TryGetValue(SplitType(type.MainType), out userDefinedType)
-			&& !userDefinedType.BaseType.Equals(NullType))
-			return TryGetTypeSize(C, userDefinedType.BaseType, out size);
+			&& !userDefinedType.BaseTypes[0].Equals(NullType))
+			return TryGetTypeSize(C, userDefinedType.BaseTypes[0], out size);
 		else if (block.BlockType != BlockType.Primitive)
 		{
 			if (TypeExists(C, SplitType(type.MainType), out var netType) && GetTypeSize(netType) is var netSize && netSize > 0)

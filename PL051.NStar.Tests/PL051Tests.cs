@@ -5503,6 +5503,22 @@ Error 2042 in line 11 at position 38: the singular tuple of type (int[1000], Sys
 Error 2042 in line 13 at position 25: the singular tuple of type System.Collections.Chain cannot have more than 16000000 items; use the list for more ones
 Error 2043 in line 18 at position 13: the singular tuple of type MyStruct[(List :: list() typename)] is under development; use the list for that type
 ")]
+	[DataRow(@"abstract Struct MyStruct
+{
+	int[10] Items
+}
+sealed Struct MyStruct2
+{
+	int[10] Items
+}
+static Struct MyStruct3
+{
+	int[10] Items
+}
+", NullString, @"Error 0016 in line 1 at position 0: the struct or interface declaration cannot contain the keywords ""abstract"", ""sealed"" or ""static""
+Error 0016 in line 5 at position 0: the struct or interface declaration cannot contain the keywords ""abstract"", ""sealed"" or ""static""
+Error 0016 in line 9 at position 0: the struct or interface declaration cannot contain the keywords ""abstract"", ""sealed"" or ""static""
+")]
 	[DataRow(@"var a = 1234567890n
 var b = typeof(a)
 var c = 1uLL
@@ -7769,6 +7785,296 @@ IO Node Function Wrap(int n)
 }
 return Wrap(10000).Sum(0)
 ", "50005000", "Ошибок нет")]
+	[DataRow(@"using() int list = (5, 10, 15)
+return list
+", "()", "Ошибок нет")]
+	[DataRow(@"using() int list = (5, 10, 15)
+return list.Copy()
+", "(5, 10, 15)", "Ошибок нет")]
+	[DataRow(@"using() int list = (5, 10, 15)
+using() real list2 = list
+return list2
+", "()", "Ошибок нет")]
+	[DataRow(@"using() int list = (5, 10, 15)
+using() real list2 = list
+return list2.Copy()
+", "(5, 10, 15)", "Ошибок нет")]
+	[DataRow(@"using int n = 5
+using real r = 3.14159
+", NullString, @"Error 4071 in line 1 at position 10: the type used for the variable declared with the ""using"" keyword must implement the IDisposable interface
+Error 4071 in line 2 at position 11: the type used for the variable declared with the ""using"" keyword must implement the IDisposable interface
+")]
+	[DataRow(@"using() int list = (5, 10, 15)
+list = (8, 16, 24)
+return list
+", "(8, 16, 24)", "Ошибок нет")]
+	[DataRow(@"() int ints = (5, 10, 15, 20, 25)
+() real reals = ints
+reals[1] = 2.5
+return ints[1]
+", "5", "Ошибок нет")]
+	[DataRow(@"(2) int matrix = ((1, 2), (3, 4))
+(2) real rmatrix = matrix
+return rmatrix[2, 1]
+", "3", "Ошибок нет")]
+	[DataRow(@"(3) int cube = (((1, 2), (3, 4)), ((5, 6), (7, 8)))
+(3) real rcube = cube
+return rcube[2, 1, 2]
+", "6", "Ошибок нет")]
+	[DataRow(@"(3) int cube = (((1, 2), (3, 4)), ((5, 6), (7, 8)))
+(3) real rcube = cube
+rcube[2, 1, 2] = 99
+return cube[2, 1, 2]
+", "6", "Ошибок нет")]
+	[DataRow(@"() real reals = (1.5, 2.5)
+() int ints = reals
+", NullString, @"Error 4014 in line 2 at position 12: cannot convert from the type ""list() real"" to the type ""list() int"" during the assignment
+")]
+	[DataRow(@"(2) int m2 = ((1, 2), (3, 4))
+() int flat = m2
+", NullString, @"Error 4014 in line 2 at position 12: cannot convert from the type ""list(2) int"" to the type ""list() int"" during the assignment
+")]
+	[DataRow(@"() string strs = (1, 2)
+", NullString, @"Error 4014 in line 1 at position 15: cannot convert from the type ""byte[2]"" to the type ""list() string"" during the assignment
+")]
+	[DataRow(@"int Function First(() int xs)
+{
+	return xs[1]
+}
+() real reals = (1.5, 2.5)
+return First(reals)
+", NullString, @"Error 4026 in line 6 at position 7: incompatibility between the type of the parameter of the call ""list() real"" and the type of the parameter of the function ""list() int""
+")]
+	[DataRow(@"int Function Add(int x, int y) => x + y
+Class C
+{
+	int Function Add(int v) =>
+	v * 10
+}
+C c = new()
+return (c.Add(3), 3n.Add(4))
+", "(30, 7)", "Ошибок нет")]
+	[DataRow(@"int Function Add(int x, int y) => x + y
+Class C
+{
+	int Function Add(int v) =>
+	
+	v * 10
+}
+C c = new()
+return (c.Add(3), 3n.Add(4))
+", "(30, 7)", "Ошибок нет")]
+	[DataRow(@"int Function Add(int x, int y)
+{
+	int Function GetY() => y
+	return x + GetY()
+}
+Class C
+{
+	int Function Add(int v)
+	{
+		return v * 10
+	}
+}
+C c = new()
+return (c.Add(3), 3n.Add(4))
+", "(30, 7)", "Ошибок нет")]
+	[DataRow(@"real Function Hypot(real a, real b) => (a * a + b * b).Sqrt()
+return Hypot(3, 4)
+", "5", "Ошибок нет")]
+	[DataRow(@"int Function Add(int x, int y)
+=> x + y
+Class C
+{
+	int Function Add(int v) =>
+	
+	v * 10
+}
+C c = new()
+return (c.Add(3), 3n.Add(4))
+", NullString, @"Error 000E in line 1 at position 30: end of the line must follow the abstract function declaration, ""{"" - the non-abstract one
+Error 2003 in line 1 at position 30: expected: {
+")]
+	[DataRow(@"int Function Add(int x, int y) => x + y
+Class C
+{
+	int Function Add(int v) =>
+	v * 10n.Chain(15)
+}
+C c = new()
+return (c.Add(3), 3n.Add(4))
+", NullString, @"Error 4006 in line 5 at position 3: cannot apply the operator ""*"" to the types ""int"" and ""list() int""
+")]
+	[DataRow(@"int Function Add(int x, int y) => return x + y
+abstract Class C
+{
+	abstract int Function Add(int v) => v * 10
+}
+", NullString, @"Error 000E in line 4 at position 34: end of the line must follow the abstract function declaration, ""{"" - the non-abstract one
+Error 2012 in line 1 at position 34: expected: identifier or basic expression or expression in round brackets
+Error 2004 in line 4 at position 34: expected: }
+Error 4001 in line 1 at position 41: the identifier ""x"" is not defined in this location
+Error 4001 in line 1 at position 45: the identifier ""y"" is not defined in this location
+Warning 8005 in line 2 at position 0: the unreachable code has been detected
+")]
+	[DataRow(@"real Function Wrong(real a, real b) => a * a, b * b
+return Wrong(3, 4)
+", NullString, @"Error 2007 in line 1 at position 44: unrecognized construction
+")]
+	[DataRow(@"Class Celsius
+{
+	real Backing
+	real F
+	{
+		get => Backing * 1.8 + 32,
+		set => Backing = (value - 32) / 1.8
+	}
+}
+Celsius c = new()
+c.F = 100
+return (c.Backing, c.F)
+", "(37.77777777777778, 100)", "Ошибок нет")]
+	[DataRow(@"Class Celsius
+{
+	real Backing
+	real K { get => Backing + 273.15, set => Backing = value - 273.15 }
+}
+Celsius c = new()
+c.K = 100
+return (c.Backing, c.K)
+", "(-173.14999999999998, 100)", "Ошибок нет")]
+	[DataRow(@"Class Celsius
+{
+	real Backing
+	real K2
+	{
+		get => Backing + 273.15
+	}
+}
+Celsius c = new()
+c.Backing = 100
+return (c.Backing, c.K2)
+", "(100, 373.15)", "Ошибок нет")]
+	[DataRow(@"Class Celsius
+{
+	real Backing
+	real K
+	{
+		get => Backing + 273.15,
+		set => Backing = value - 273.15
+	}
+}
+Celsius c = new()
+c.K = 100
+return (c.Backing, c.K)
+", "(-173.14999999999998, 100)", "Ошибок нет")]
+	[DataRow(@"Class C
+{
+	real Backing
+	int Counter { get => 5, set => 5 }
+}
+C c = new()
+c.Counter = 100
+return (c.Backing, c.Counter)
+", "(0, 5)", "Ошибок нет")]
+	[DataRow(@"Class Celsius
+{
+	real Backing
+	real T { get => 1 +
+		2 }
+}
+", NullString, @"Error 2012 in line 4 at position 20: expected: identifier or basic expression or expression in round brackets
+Error 2008 in line 5 at position 2: expected: }
+")]
+	[DataRow(@"Class Celsius
+{
+	real Backing
+	real T { get => x
+		set => y }
+}
+", NullString, @"Error 2008 in line 5 at position 2: expected: }
+")]
+	[DataRow(@"Class Celsius
+{
+	real Backing
+	int Counter { get => 5, set }
+}
+", NullString, @"Error 2045 in line 4 at position 29: the property cannot have the explicit access methods and the automatic ones at the same time
+")]
+	[DataRow(@"Class Celsius
+{
+	real Backing
+	int Counter { get, set => Backing = 5 }
+}
+", NullString, @"Error 2045 in line 4 at position 24: the property cannot have the explicit access methods and the automatic ones at the same time
+Error 2004 in line 4 at position 24: expected: }
+")]
+	[DataRow(@"Class C
+{
+	real Backing
+	real V { get => }
+}
+", NullString, @"Error 2004 in line 4 at position 1: expected: }
+")]
+	[DataRow(@"Class Celsius
+{
+	real Backing
+	real K
+	{
+		get => Backing + 273.15
+	}
+	real Function K() => 3.14159
+}
+Celsius c = new()
+c.Backing = 100
+return (c.Backing, c.K, c.K())
+", NullString, @"Error 4046 in line 12 at position 27: this expression is not a function or a delegate, cannot call it
+")]
+	[DataRow(@"Interface IMyInterface
+{
+	real Value { get }
+	int Counter { get, set }
+	int Function F1(int n)
+	{
+		return n * n
+	}
+	abstract real Function F2(real r)
+}
+Class C : IMyInterface
+{
+	real Value
+	int Counter
+	real Function F2(real r)
+	{
+		return r * Value
+	}
+}
+C c = new()
+return c.F1(5)
+", "25", "Ошибок нет")]
+	[DataRow(@"Interface IMyInterface
+{
+	real Value { get }
+	int Counter { get, set }
+	int Function F1(int n)
+	{
+		return n * n
+	}
+	abstract real Function F2(real r)
+}
+Class C : IMyInterface
+{
+	real Value
+	int Counter
+	real Function F2(real r)
+	{
+		return r * Value
+	}
+}
+C c = new()
+IMyInterface i = c
+return i.F1(5)
+", "25", "Ошибок нет")]
 	[DataRow(@"var x = 5
 return ++x
 ", NullString, "Error 2039 in line 2 at position 7: the prefix increment/decrement operators (\"++x\") were removed from PL051"

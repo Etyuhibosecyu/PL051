@@ -275,6 +275,7 @@ public class BuiltInMemberCollections
 	public static Mirror<(String Namespace, String Type), Type> IOTypes { get; } = new()
 	{
 		{ (SystemName, nameof(RedStarLinqDictionaries)), typeof(RedStarLinqDictionaries) },
+		{ (SystemName, nameof(RefBox<>)), typeof(RefBox<>) },
 		{ (SystemCollections, nameof(BaseDictionary<,,>)), typeof(BaseDictionary<,,>) },
 		{ (SystemCollections, nameof(BaseHashSet<,>)), typeof(BaseHashSet<,>) },
 		{ (SystemCollections, nameof(BaseIndexable<,>)), typeof(BaseIndexable<,>) },
@@ -466,6 +467,9 @@ public class BuiltInMemberCollections
 		},
 		{
 			([], "IUnsignedIntegerNumber"), (ExtraTypesT, typeof(IUnsignedNumber<>))
+		},
+		{
+			(SystemName, nameof(IDisposable)), (NoExtraTypes, typeof(IDisposable))
 		},
 		{
 			(SystemCollections, nameof(ICollection)), (ExtraTypesT, typeof(ICollection<>))
