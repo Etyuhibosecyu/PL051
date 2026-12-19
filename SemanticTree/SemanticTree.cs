@@ -1,7 +1,7 @@
 ﻿global using NStar.Core;
 global using NStar.Dictionaries;
 global using NStar.EasyEvalLib;
-global using NStar.Linq;
+global using NStar.ExtLinq;
 global using NStar.MathLib;
 global using NStar.MathLib.Extras;
 global using NStar.Mpir;
@@ -55,6 +55,7 @@ public sealed partial class SemanticTree
 	private const string AsyncContextRun = "AsyncContext.Run(async () => await ";
 	private const string AsyncPrefix = "async ";
 	private const string Await = "await ";
+	private const string BracketsMinusOne = ") - 1)";
 	private const string ClassMain = nameof(ClassMain);
 	private const string ConstantValue = "getting the constant value";
 	private const string Construction = "the construction";
@@ -72,6 +73,7 @@ public sealed partial class SemanticTree
 	private const string OpeningTypeof = "typeof(";
 	private const string OutVar = ", out var ";
 	private const string Parameter = nameof(Parameter);
+	private const string Passed = "PASSED";
 	private const string Pattern = nameof(Pattern);
 	private const string Private = "private ";
 	private const string Protected = "protected ";
@@ -535,7 +537,7 @@ public sealed partial class SemanticTree
 		var name = branch[0].Name;
 		if (prepassClasses.TryGetValue(name, out var pass))
 		{
-			if (pass == "PASSED")
+			if (pass == Passed)
 				return [];
 			try
 			{
@@ -543,7 +545,7 @@ public sealed partial class SemanticTree
 			}
 			finally
 			{
-				prepassClasses[name] = "PASSED";
+				prepassClasses[name] = Passed;
 			}
 		}
 		String result = [];
@@ -639,7 +641,7 @@ public sealed partial class SemanticTree
 		else
 		{
 			compiledClasses.AddRange(result);
-			prepassClasses[name] = "PASSED";
+			prepassClasses[name] = Passed;
 			return [];
 		}
 	}
@@ -648,7 +650,7 @@ public sealed partial class SemanticTree
 	{
 		Debug.Assert(typeNames.Length != 0);
 		var fullName = String.Join('.', typeNames);
-		if (prepassClasses.TryGetValue(fullName, out var pass) && pass == "PASSED")
+		if (prepassClasses.TryGetValue(fullName, out var pass) && pass == Passed)
 		{
 			errors = null;
 			return;
@@ -733,13 +735,14 @@ public sealed partial class SemanticTree
 		var NStarType = property.Value.NStarType;
 		var typeName = Type(ref NStarType, branch, ref errors);
 		paramsResult.AddRange(typeName).Add(' ');
-		if (EscapedKeywords.Contains(property.Key))
+		var altName = RandomVarName();
+		if (EscapedKeywords.Contains(altName.ToString()))
 		{
 			paramsResult.Add('@');
 			coreResult.Add('@');
 		}
-		paramsResult.AddRange(property.Key).AddRange(" = default!");
-		coreResult.AddRange(property.Key);
+		paramsResult.AddRange(altName).AddRange(" = default!");
+		coreResult.AddRange(altName);
 	}
 
 	private String Record(TreeBranch branch, out List<String>? errors)
@@ -798,12 +801,12 @@ public sealed partial class SemanticTree
 		var name = branch[0].Name;
 		var start = branch.Pos;
 		var index = C.UserDefinedFunctionIndexes[container][start];
-		var t = C.UserDefinedMethods[branch.Container][name][index];
 		if (parsedFunctions.TryGetValue((branch.Container, name, index), out var result))
 			return result;
 		result = [];
 		String cacheResult = [];
-		var (_, _, ReturnNStarType, Attributes, Parameters, _) = C.UserDefinedMethods[branch.Container][name][index];
+		var data = C.UserDefinedMethods[branch.Container][name][index];
+		var (RealName, _, ReturnNStarType, Attributes, Parameters, _) = data;
 		if ((Attributes & FunctionAttributes.Wrong) != 0 || name.StartsWith('?'))
 			return parsedFunctions[(branch.Container, name, index)] = [];
 		if ((Attributes & FunctionAttributes.Private) != 0)
@@ -848,7 +851,9 @@ public sealed partial class SemanticTree
 			Parameters.ToList(x => x.Type), [], out var baseFunctions) && baseFunctions.Length != 0
 			&& CreateVar(baseFunctions.Find(x => (Parameters, x.Parameters).Combine().All(y =>
 			y.Item1.Type.Equals(y.Item2.Type))), out var baseFunction) != default))
-			result.AddRange((userDefinedType.Attributes & TypeAttributes.Static) == TypeAttributes.Sealed ? "" : "virtual ");
+			result.AddRange((userDefinedType.Attributes & TypeAttributes.Static) == TypeAttributes.Sealed
+				|| (Attributes & (FunctionAttributes.Private | FunctionAttributes.Protected | FunctionAttributes.Internal))
+				== FunctionAttributes.Private ? "" : Virtual);
 		else if (ReturnNStarType.Equals(baseFunction.ReturnNStarType)
 			&& (Attributes & (FunctionAttributes.Static | FunctionAttributes.Private | FunctionAttributes.Protected
 			| FunctionAttributes.Internal | FunctionAttributes.Const | FunctionAttributes.Multiconst))
@@ -863,9 +868,9 @@ public sealed partial class SemanticTree
 		else
 		{
 			if ((Attributes & FunctionAttributes.New) != FunctionAttributes.New)
-				GenerateMessage(ref errors, 0x8008, branch.Pos, t.RealName);
+				GenerateMessage(ref errors, 0x8008, branch.Pos, RealName);
 			result.AddRange("new " + ((userDefinedType.Attributes & TypeAttributes.Static)
-				== TypeAttributes.Sealed ? "" : "virtual "));
+				== TypeAttributes.Sealed ? "" : Virtual));
 		}
 		var asyncAdded = false;
 		var asyncInsertionPos = result.Length;
@@ -877,9 +882,9 @@ public sealed partial class SemanticTree
 		var targetBranch = branch.Length == 4 ? branch[3] : branch;
 		var returnType = Type(ref ReturnNStarType, targetBranch, ref errors);
 		result.AddRange(returnType).Add(' ');
-		if (EscapedKeywords.Contains(t.RealName))
+		if (EscapedKeywords.Contains(RealName))
 			result.Add('@');
-		result.AddRange(t.RealName).Add('(');
+		result.AddRange(RealName).Add('(');
 		var RealParameterNames = Parameters.ToArray(x => RandomVarName().ToNString());
 		var parameters = this.Parameters(targetBranch, Parameters, RealParameterNames, out var parametersErrors);
 		result.AddRange(parameters).Add(')');
@@ -902,7 +907,7 @@ public sealed partial class SemanticTree
 			result.Insert(0, cacheResult);
 		result.Add('{');
 		AddRange(ref errors, parametersErrors);
-		parsingFunctions.Add((branch.Container, name, t));
+		parsingFunctions.Add((branch.Container, name, data));
 		if (branch.Length == 4)
 		{
 			var localReturnCachePrefix = returnCachePrefix;
@@ -1291,11 +1296,13 @@ public sealed partial class SemanticTree
 		errors = null;
 		constructorTop = [];
 		constructorCore = [];
+		var container = branch.Container;
 		if (branch[0].Extra is not NStarType NStarType)
 			return [];
 		var name = branch[1].Name;
-		var (NStarType2, Attributes, _) = C.UserDefinedProperties[branch.Container][name];
-		if (!NStarType.Equals(NStarType2))
+		var altName = RandomVarName();
+		var (PropertyNStarType, Attributes, _) = C.UserDefinedProperties[container][name];
+		if (!NStarType.Equals(PropertyNStarType))
 			return [];
 		String result = [];
 		if ((Attributes & PropertyAttributes.Private) != 0)
@@ -1313,13 +1320,52 @@ public sealed partial class SemanticTree
 		var @static = (Attributes & PropertyAttributes.Static) != 0;
 		if (@static)
 			result.AddRange(Static);
+		else if (container.TryPeek(out var block) && block.BlockType == BlockType.Struct)
+		{
+			// Do nothing
+		}
+		else if ((Attributes & PropertyAttributes.New) == PropertyAttributes.Abstract)
+		{
+			if (C.UserDefinedTypes.TryGetValue(SplitType(container), out var userDefinedType)
+				&& (userDefinedType.Attributes & TypeAttributes.Abstract) == 0)
+			{
+				GenerateMessage(ref errors, 0x400A, branch.Pos);
+				return [];
+			}
+			result.AddRange(Abstract);
+		}
+		else if (container.Length == 0 || container.Peek().BlockType
+			is not (BlockType.Class or BlockType.Struct or BlockType.Interface))
+		{
+			// Do nothing
+		}
+		else if (!(C.UserDefinedTypes.TryGetValue(SplitType(container), out var userDefinedType)
+			&& !TypeEqualsToPrimitive(userDefinedType.BaseTypes[0], NullString)
+			&& C.UserDefinedPropertyExists(userDefinedType.BaseTypes[0].MainType, name,
+			false, out var baseProperty, out _, out _, out _) && baseProperty.HasValue))
+			result.AddRange((userDefinedType.Attributes & TypeAttributes.Static) == TypeAttributes.Sealed
+				|| (Attributes & (PropertyAttributes.Private | PropertyAttributes.Protected | PropertyAttributes.Internal))
+				== PropertyAttributes.Private ? "" : Virtual);
+		else if (PropertyNStarType.Equals(baseProperty.Value.NStarType)
+			&& (Attributes & (PropertyAttributes.Static | PropertyAttributes.Private | PropertyAttributes.Protected
+			| PropertyAttributes.Internal | PropertyAttributes.Const | PropertyAttributes.NoSet | PropertyAttributes.SetOnce))
+			== (baseProperty.Value.Attributes
+			& (PropertyAttributes.Static | PropertyAttributes.Private | PropertyAttributes.Protected
+			| PropertyAttributes.Internal | PropertyAttributes.Const | PropertyAttributes.NoSet | PropertyAttributes.SetOnce))
+			&& (Attributes & PropertyAttributes.New) != PropertyAttributes.New
+			&& (baseProperty.Value.Attributes & PropertyAttributes.New) != PropertyAttributes.Sealed)
+			result.AddRange("override ");
+		else
+		{
+			if ((Attributes & PropertyAttributes.New) != PropertyAttributes.New)
+				GenerateMessage(ref errors, 0x8023, branch.Pos, name);
+			result.AddRange("new " + ((userDefinedType.Attributes & TypeAttributes.Static)
+				== TypeAttributes.Sealed ? "" : Virtual));
+		}
 		var typeName = Type(ref NStarType, branch[^1], ref errors);
 		result.AddRange(typeName).Add(' ');
 		if (EscapedKeywords.Contains(name))
-		{
 			result.Add('@');
-			constructorTop.Add('@');
-		}
 		result.AddRange(name).AddRange(" { get");
 		if (branch[^1].Name == "GetSet")
 		{
@@ -1354,7 +1400,9 @@ public sealed partial class SemanticTree
 			result.AddRange((Attributes & PropertyAttributes.SetOnce) != 0 ? "init" : "set").AddRange("; ");
 		}
 		result.AddRange("} = ");
-		constructorTop.AddRange(name).AddRange(" = default!");
+		if (EscapedKeywords.Contains(name))
+			constructorTop.Add('@');
+		constructorTop.AddRange(altName).AddRange(" = default!");
 		branch[^1].Extra ??= NStarType;
 		var expr = ParseAction(branch[^1].Name)(branch[^1], out var innerErrors);
 		if (branch[^1].Name != NullString && IsNullExpr(expr))
@@ -1384,13 +1432,13 @@ public sealed partial class SemanticTree
 			return result.AddRange(DefaultNull + ';');
 		}
 		result.AddRange(expr);
-		constructorCore.AddRange("if (").AddRange(name).AddRange(" is ");
-		if (C.TypeIsFullySpecified(NStarType, branch.Container))
+		constructorCore.AddRange("if (").AddRange(altName).AddRange(" is ");
+		if (C.TypeIsFullySpecified(NStarType, container))
 			constructorCore.AddRange("default(").AddRange(typeName).Add(')');
 		else
 			constructorCore.AddRange(NullString);
 		constructorCore.AddRange(")this.").AddRange(name).AddRange(" = ").AddRange(expr);
-		constructorCore.AddRange(";else this.").AddRange(name).AddRange(" = ").AddRange(name).Add(';');
+		constructorCore.AddRange(";else this.").AddRange(name).AddRange(" = ").AddRange(altName).Add(';');
 		AddRange(ref errors, innerErrors);
 		result.Add(';');
 		ValidateStatic(constructorTop, constructorCore);
@@ -2866,7 +2914,7 @@ public sealed partial class SemanticTree
 				|| branch[0].Length == 1 && branch[0].Name == nameof(Hypername) && branch[0][0].Length == 0)
 				|| branch[0].Name == nameof(Lambda) || branch[0].Extra is not NStarType NStarType))
 			{
-				var varName = RedStarLinq.ToString(RandomVarName());
+				var varName = RedStarSoftLinq.ToString(RandomVarName());
 				var localPos = lexems.Take(branch.Pos).FindLastIndex(x => x.String == "\r\n") + 1;
 				C.Variables.TryAdd(branch.Container, []);
 				C.Variables[branch.Container].TryAdd(varName, (NStarType, false));
@@ -3001,7 +3049,7 @@ public sealed partial class SemanticTree
 				|| functions.Length == 1 && callBranch.Length > functions[^1].Parameters.Length
 				|| callBranch[i].Name == nameof(Lambda) || callBranch[i].Extra is not NStarType NStarType)
 				continue;
-			var varName = RedStarLinq.ToString(RandomVarName());
+			var varName = RedStarSoftLinq.ToString(RandomVarName());
 			var localPos = lexems.Take(branch.Pos).FindLastIndex(x => x.String == "\r\n") + 1;
 			if (functions.Length == 1
 				&& !(functions[^1].Parameters[i].Type is var FunctionNStarType
@@ -3054,8 +3102,8 @@ public sealed partial class SemanticTree
 			branch.Extra = StringType;
 			return (false, ((String)"((String)@\"").AddRange(input.Replace("\"", "\"\"")).AddRange("\")"));
 		}
-		else if (processingWay == MethodProcessingWay.Public && name == nameof(RedStarLinq.Fill) && branch[index].Length == 2
-			&& branch[index][0].Extra is NStarType FirstParameterType
+		else if (processingWay == MethodProcessingWay.Public && name == nameof(RedStarSoftLinq.Fill)
+			&& branch[index].Length == 2 && branch[index][0].Extra is NStarType FirstParameterType
 			&& TypeEqualsToPrimitive(FirstParameterType, BoolTypeName))
 		{
 			result.AddRange("new ").AddRange(nameof(BitList)).Add('(');
@@ -4261,7 +4309,8 @@ public sealed partial class SemanticTree
 			<= CallParameterNStarTypes.Length);
 		var warnings = new bool[CallParameterNStarTypes.Length];
 		var FunctionParameterNStarTypes = new NStarType[CallParameterNStarTypes.Length];
-		var adaptedInnerResults = RedStarLinq.FillArray(constructors.Length, _ => new String[CallParameterNStarTypes.Length]);
+		var adaptedInnerResults = RedStarSoftLinq.FillArray(constructors.Length,
+			_ => new String[CallParameterNStarTypes.Length]);
 		var extraMessages = new String[CallParameterNStarTypes.Length];
 		int callIndex = 0, constructorIndex = 0;
 		if (constructors.Length == 1)
@@ -5218,10 +5267,10 @@ public sealed partial class SemanticTree
 			result.AddRange(varName).AddRange(".Value - 1))");
 		}
 		else
-			result.AddRange("((").AddRange(subbranchValues[^2]).AddRange(") - 1)");
+			result.AddRange("((").AddRange(subbranchValues[^2]).AddRange(BracketsMinusOne);
 		result.AddRange("..");
 		if (subbranchValues[^1].StartsWith('^'))
-			result.AddRange("^((").AddRange(subbranchValues[^1][1..]).AddRange(") - 1)");
+			result.AddRange("^((").AddRange(subbranchValues[^1][1..]).AddRange(BracketsMinusOne);
 		else if (RightNStarType.Equals(IndexType))
 		{
 			result.Add('(').AddRange(nameof(CreateVar)).Add('(').AddRange(subbranchValues[^1]).AddRange(OutVar);
@@ -6194,7 +6243,7 @@ public sealed partial class SemanticTree
 			return DefaultNull;
 		}
 		if (sourceBlock.Name == StringTypeName)
-			result.Insert(0, '(').AddRange(").").AddRange(nameof(RedStarLinq.ToString)).AddRange("()");
+			result.Insert(0, '(').AddRange(").").AddRange(nameof(RedStarSoftLinq.ToString)).AddRange("()");
 		result.AddRange(" switch { ");
 		String innerResult = [], prevResult = [], caseResult = [], prevCaseResult = [];
 		List<String>? innerErrors;
@@ -6327,10 +6376,10 @@ public sealed partial class SemanticTree
 			result.AddRange(varName).AddRange(".Value - 1))");
 		}
 		else
-			result.AddRange("((").AddRange(subbranchValues[^2]).AddRange(") - 1)");
+			result.AddRange("((").AddRange(subbranchValues[^2]).AddRange(BracketsMinusOne);
 		result.AddRange("..");
 		if (subbranchValues[^1].StartsWith('^'))
-			result.AddRange("^((").AddRange(subbranchValues[^1][1..]).AddRange(") - 1)");
+			result.AddRange("^((").AddRange(subbranchValues[^1][1..]).AddRange(BracketsMinusOne);
 		else if (RightNStarType.Equals(IndexType))
 		{
 			result.Add('(').AddRange(nameof(CreateVar)).Add('(').AddRange(subbranchValues[^1]).AddRange(OutVar);
@@ -6628,13 +6677,13 @@ public sealed partial class SemanticTree
 					GenerateMessage(ref errors, 0x4058, type.ExtraTypes[i].Pos);
 					return DynamicName;
 				}
-				BranchCollection innerTypeCollection = new(RedStarLinq.FillArray(innerType, repeats));
+				BranchCollection innerTypeCollection = new(RedStarSoftLinq.FillArray(innerType, repeats));
 				innerType = new("type", innerType.Pos, innerType.Container)
 				{
 					Extra = new NStarType(TupleBlockStack, innerTypeCollection)
 				};
 				newBranches[^1] = innerType;
-				var innerNameCollection = String.Join(", ", RedStarLinq.FillArray(innerResult, repeats));
+				var innerNameCollection = String.Join(", ", RedStarSoftLinq.FillArray(innerResult, repeats));
 				AddRange(ref errors, innerErrors);
 				if (i >= 2 && type.ExtraTypes[i - 1].Name != "type")
 					innerResult.Replace(((String)'(').AddRange(innerNameCollection).Add(')'));
@@ -6886,10 +6935,10 @@ public sealed partial class SemanticTree
 			if (type.ExtraTypes[0].Name != "type" || type.ExtraTypes[0].Extra is not NStarType FirstNStarType)
 				throw new InvalidOperationException();
 			var prefix = ((String)nameof(ConstructTupleType)).AddRange("(new Type[] { ");
-			var suffix = ((String)" }.").AddRange(nameof(RedStarLinq.GetSlice)).AddRange("())");
+			var suffix = ((String)" }.").AddRange(nameof(RedStarSoftLinq.GetSlice)).AddRange("())");
 			var singularPrefix = ((String)nameof(ConstructTupleType)).Add('(');
-			singularPrefix.AddRange(nameof(RedStarLinq)).Add('.').AddRange(nameof(RedStarLinq.Fill)).Add('(');
-			var singularSuffix = ((String)").").AddRange(nameof(RedStarLinq.GetSlice)).AddRange("())");
+			singularPrefix.AddRange(nameof(RedStarSoftLinq)).Add('.').AddRange(nameof(RedStarSoftLinq.Fill)).Add('(');
+			var singularSuffix = ((String)").").AddRange(nameof(RedStarSoftLinq.GetSlice)).AddRange("())");
 			var first = TypeReflected(ref FirstNStarType, branch, ref errors);
 			if (type.ExtraTypes.Length == 1)
 				return first;
@@ -6909,7 +6958,7 @@ public sealed partial class SemanticTree
 				if (!int.TryParse(ParseAction(type.ExtraTypes[i].Name)(type.ExtraTypes[i],
 					out innerErrors).AsSpan(), out var n))
 					n = 1;
-				BranchCollection innerTypeCollection = new(RedStarLinq.FillArray(innerType, n));
+				BranchCollection innerTypeCollection = new(RedStarSoftLinq.FillArray(innerType, n));
 				innerType = new("type", innerType.Pos, innerType.Container)
 				{
 					Extra = new NStarType(TupleBlockStack, innerTypeCollection)
@@ -6974,7 +7023,7 @@ public sealed partial class SemanticTree
 					result.AddRange(", ");
 			}
 			if (type.ExtraTypes.Length >= 3)
-				result.AddRange(" }.").AddRange(nameof(RedStarLinq.GetSlice)).AddRange("()");
+				result.AddRange(" }.").AddRange(nameof(RedStarSoftLinq.GetSlice)).AddRange("()");
 			result.Add(')');
 		}
 		else
@@ -7048,7 +7097,8 @@ public sealed partial class SemanticTree
 		{
 			compiledClasses.AddRange("public ").AddRange(nameof(List<>)).AddRange("<T>");
 			compiledClasses.AddRange(" ToList() => MemoryMarshal.CreateReadOnlySpan(in _element0, ");
-			compiledClasses.AddRange("" + internalNumber).AddRange(").").AddRange(nameof(RedStarLinq.ToList)).AddRange("();");
+			compiledClasses.AddRange("" + internalNumber).AddRange(").");
+			compiledClasses.AddRange(nameof(RedStarSoftLinq.ToList)).AddRange("();");
 			compiledClasses.AddRange("public static implicit operator ").AddRange(nameof(List<>)).AddRange(generic);
 			compiledClasses.Add('(').AddRange(@structName).AddRange(generic).AddRange(" x) => x.ToList();");
 		}
@@ -7270,7 +7320,7 @@ public sealed partial class SemanticTree
 		var localPos = lexems.Take(branch.Pos).FindLastIndex(x => x.String == "\r\n") + 1;
 		for (var i = callBranch.Length; i < function.Parameters.Length; i++)
 		{
-			var varName = RedStarLinq.ToString(RandomVarName());
+			var varName = RedStarSoftLinq.ToString(RandomVarName());
 			var NStarType = function.Parameters[i].Type;
 			C.Variables.TryAdd(branch.Container, []);
 			C.Variables[branch.Container].TryAdd(varName, (NStarType, false));
@@ -7281,7 +7331,7 @@ public sealed partial class SemanticTree
 			parameterBranches.Add(new(varName, localPos, branch.Container) { Extra = NStarType });
 		}
 		var parameterNames = function.Parameters.Convert(x => x.Name).ToHashSet();
-		var outputName = RedStarLinq.ToString(RandomVarName());
+		var outputName = RedStarSoftLinq.ToString(RandomVarName());
 		TreeBranch @null = new(NullString, localPos, branch.Container) { Extra = NullType };
 		var ReturnNStarType = function.ReturnNStarType;
 		TreeBranch type = new("type", localPos, branch.Container) { Extra = ReturnNStarType };
@@ -7293,7 +7343,7 @@ public sealed partial class SemanticTree
 		branch.Replace(new(nameof(Hypername), varBranch) { Extra = ReturnNStarType });
 		mutableVariables[^1].Add(outputName);
 		returnVariables.Add(outputName);
-		var labelName = RedStarLinq.ToString(RandomVarName());
+		var labelName = RedStarSoftLinq.ToString(RandomVarName());
 		TreeBranch loop = new("loop", new("Label", new(labelName, localPos, branch.Container)));
 		TreeBranch inlineFunction = new(nameof(Main), localPos, branch.Container);
 		var containsLoops = false;
@@ -7741,7 +7791,7 @@ public sealed partial class SemanticTree
 	}
 
 	private bool IsPropertyDeclared(TreeBranch branch, String name, out List<String>? errors,
-		out UserDefinedProperty? property, out bool inBase, out BlockStack actualContainer)
+		out UserDefinedProperty? property, out bool derived, out BlockStack actualContainer)
 	{
 		errors = default;
 		(BlockStack Container, String Type) matchingKey = default;
@@ -7750,18 +7800,18 @@ public sealed partial class SemanticTree
 			?.FindIndex(x => x.Name == name) ?? -1, out var foundIndex) >= 0)
 		{
 			property = new(restrictions[foundIndex].RestrictionType, PropertyAttributes.Required, []);
-			inBase = false;
+			derived = false;
 			actualContainer = branch.Container;
 			return true;
 		}
-		else if (!C.UserDefinedPropertyExists(branch.Container, name, false, out property, out _, out inBase,
+		else if (!C.UserDefinedPropertyExists(branch.Container, name, false, out property, out _, out derived,
 			out actualContainer))
 		{
 			if (errors is null || errors.Length == 0)
 				GenerateMessage(ref errors, 0x4001, branch.FirstPos, name);
 			return false;
 		}
-		else if (inBase)
+		else if (derived)
 			return true;
 		List<int> indexes = [];
 		var preservedBranch = branch;
@@ -8011,7 +8061,7 @@ public sealed partial class SemanticTree
 				&& C.InlineArrays.ContainsKey(ItemNStarType.Equals(BoolType) ? ~tupleLength : tupleLength)))
 				return true;
 			destExpr.AddRange(".ToList()");
-			if (RedStarLinq.Equals(itemName, adaptedItemName))
+			if (RedStarSoftLinq.Equals(itemName, adaptedItemName))
 				return true;
 			if (!TypesAreCompatible(branch, ref errors, ItemNStarType, subtype, out warning,
 				new(lambdaVarName), out var adaptedLambdaVarName, out _) || warning || adaptedLambdaVarName is null)
@@ -8020,7 +8070,7 @@ public sealed partial class SemanticTree
 				destExpr = DefaultNull;
 				return false;
 			}
-			destExpr.Add('.').AddRange(nameof(RedStarLinq.ToList)).Add('(').AddRange(lambdaVarName).AddRange(" => ");
+			destExpr.Add('.').AddRange(nameof(RedStarSoftLinq.ToList)).Add('(').AddRange(lambdaVarName).AddRange(" => ");
 			destExpr.AddRange(adaptedLambdaVarName).Add(')');
 			return true;
 		}
@@ -8171,7 +8221,7 @@ public sealed partial class SemanticTree
 	public static String ExecuteProgram((String s, List<String>? errors, String translatedClasses) translated,
 		List<string> packages, out String errors, out Assembly? assembly, params dynamic?[] args)
 	{
-		var (bytes, errorsInListForm) = CompileProgram(translated, packages.ToList(RedStarLinq.ToNString));
+		var (bytes, errorsInListForm) = CompileProgram(translated, packages.ToList(RedStarSoftLinq.ToNString));
 		assembly = EasyEval.GetAssembly(bytes);
 		var task = (Task<object>?)assembly?.GetType("Program")?.GetMethod("F")?.Invoke(null, [args]);
 		var result = task is null ? NullString : JsonConvert.SerializeObject(AsyncContext.Run(async () =>
@@ -8324,7 +8374,7 @@ using ").AddRange(nameof(Nito)).Add('.').AddRange(nameof(Nito.AsyncEx)).AddRange
 using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.BufferLib)).AddRange(@";
 using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.Core)).AddRange(@";
 using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.Dictionaries)).AddRange(@";
-using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.Linq)).AddRange(@";
+using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.ExtLinq)).AddRange(@";
 using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.MathLib)).AddRange(@";
 using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.MathLib)).Add('.').AddRange(nameof(global::NStar.MathLib.Extras)).AddRange(@";
 using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.Mpir)).AddRange(@";

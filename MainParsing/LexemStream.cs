@@ -1,6 +1,6 @@
 ﻿global using NStar.Core;
 global using NStar.Dictionaries;
-global using NStar.Linq;
+global using NStar.ExtLinq;
 global using NStar.MathLib;
 global using System;
 global using System.Collections.Immutable;
@@ -587,7 +587,7 @@ public class LexemStream
 				CheckKeywordAndGenerateError(0x000A, Static, "static functions are allowed only inside classes");
 			if (IsPrevPosLexemKeyword("new"))
 				attributes |= (FunctionAttributes)AddAttribute("new", FunctionAttributes.New);
-			else if (IsPrevPosLexemKeyword(Sealed))
+			if (IsPrevPosLexemKeyword(Sealed))
 				attributes |= (FunctionAttributes)AddAttribute(Sealed, FunctionAttributes.Sealed);
 			else if (IsPrevPosLexemKeyword(Abstract))
 			{
@@ -664,7 +664,7 @@ public class LexemStream
 			}
 			if (containerFunctions.Sum(x => x.Value.Length) == CodeStyleRules.MaxFunctionsInClass
 				&& CreateVar(blocksToJump.FindLastIndex(x => container.TryPeek(out var block)
-				&& RedStarLinq.Equals(x.Container, container.SkipLast(1)) && x.Name == block.Name), out var foundIndex) >= 0
+				&& RedStarSoftLinq.Equals(x.Container, container.SkipLast(1)) && x.Name == block.Name), out var foundIndex) >= 0
 				&& lexems[blocksToJump[foundIndex].End - 2].String == nameof(Class))
 				GenerateMessage(0x8013, blocksToJump[foundIndex].End - 1, CodeStyleRules.MaxFunctionsInClass);
 			nameFunctions.Add(new(container.TryPeek(out var block) && block.BlockType is BlockType.Class

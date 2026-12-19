@@ -6,8 +6,8 @@
 	<Project Path="../.NStar/Sources/NStar.Core/NStar.Core.csproj" />
 	<Project Path="../.NStar/Sources/NStar.Dictionaries/NStar.Dictionaries.csproj" />
 	<Project Path="../.NStar/Sources/NStar.EasyEval/NStar.EasyEval.csproj" />
+	<Project Path="../.NStar/Sources/NStar.ExtLinq/NStar.ExtLinq.csproj" />
 	<Project Path="../.NStar/Sources/NStar.ExtraReplacing/NStar.ExtraReplacing.csproj" />
-	<Project Path="../.NStar/Sources/NStar.Linq/NStar.Linq.csproj" />
 	<Project Path="../.NStar/Sources/NStar.MathLib.Extras/NStar.MathLib.Extras.csproj" />
 	<Project Path="../.NStar/Sources/NStar.MathLib/NStar.MathLib.csproj" />
 	<Project Path="../.NStar/Sources/NStar.Mpir/NStar.Mpir.csproj" />

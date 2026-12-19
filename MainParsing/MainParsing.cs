@@ -1092,7 +1092,9 @@ public partial class MainParsing : LexemStream
 
 	private bool Parameter2()
 	{
-		if (_TBStack[_Stackpos] is not null && _ExtraStack[_Stackpos - 1] is List<object> paramCollection
+		if (_ExtraStack[_Stackpos - 1] is not List<object> paramCollection)
+			return _SuccessStack[_Stackpos] = false;
+		if (_TBStack[_Stackpos] is not null
 			&& paramCollection[0] is ParameterAttributes attributes)
 			_TBStack[_Stackpos]!.Extra = attributes;
 		if (extra is NStarType NStarType)
@@ -1108,11 +1110,11 @@ public partial class MainParsing : LexemStream
 		{
 			if (_TaskStack[_Stackpos - 1] != nameof(Parameters4))
 				_TaskStack[_Stackpos - 1] = "Parameters3";
-			if (_ExtraStack[_Stackpos - 1] is List<object> l && l[0] is ParameterAttributes parameterAttributes)
+			if (paramCollection[0] is ParameterAttributes parameterAttributes)
 			{
-				l[0] = parameterAttributes | ParameterAttributes.Optional;
-				l.Add(pos + 1);
-				_ExtraStack[_Stackpos - 1] = l;
+				paramCollection[0] = parameterAttributes | ParameterAttributes.Optional;
+				paramCollection.Add(pos + 1);
+				_ExtraStack[_Stackpos - 1] = paramCollection;
 			}
 			return IncreaseStack("Expr", currentTask: nameof(Parameter3), pos_: pos + 1, applyPos: true, applyCurrentTask: true,
 				applyCurrentErl: true, currentBranch: new("optional", pos, pos + 1, container), addCurrentBranch: true);
@@ -1132,17 +1134,17 @@ public partial class MainParsing : LexemStream
 		else
 			_TBStack[_Stackpos]?.Add(new(NullString, pos, pos + 1, container));
 		_ErLStack[_Stackpos].AddRange(errors ?? []);
-		if (_ExtraStack[_Stackpos - 1] is List<object> l)
+		if (_ExtraStack[_Stackpos - 1] is List<object> paramCollection)
 		{
-			var NStarType = (NStarType)l[1];
-			_ExtraStack[_Stackpos - 1] = new ExtendedMethodParameter(NStarType, (String)l[2],
-				(ParameterAttributes)l[0], NullString);
+			var NStarType = (NStarType)paramCollection[1];
+			_ExtraStack[_Stackpos - 1] = new ExtendedMethodParameter(NStarType, (String)paramCollection[2],
+				(ParameterAttributes)paramCollection[0], NullString);
 			if (!C.Variables.TryGetValue(container, out var containerVariables))
 			{
 				containerVariables = [];
 				C.Variables.Add(container, containerVariables);
 			}
-			containerVariables.Add((String)l[2], (NStarType, false));
+			containerVariables.Add((String)paramCollection[2], (NStarType, false));
 		}
 		return Default();
 	}
@@ -1158,11 +1160,12 @@ public partial class MainParsing : LexemStream
 		}
 		else
 			_TBStack[_Stackpos]?.Add(new("no optional", pos, pos + 1, container));
-		if (_ExtraStack[_Stackpos - 1] is List<object> l)
+		if (_ExtraStack[_Stackpos - 1] is List<object> paramCollection)
 		{
-			var NStarType = (NStarType)l[1];
-			_ExtraStack[_Stackpos - 1] = new ExtendedMethodParameter(NStarType, skipParameterName ? [] : (String)l[2],
-				(ParameterAttributes)l[0], _TBStack[_Stackpos]?[^1].Name ?? "no optional");
+			var NStarType = (NStarType)paramCollection[1];
+			_ExtraStack[_Stackpos - 1] = new ExtendedMethodParameter(NStarType,
+				skipParameterName ? [] : (String)paramCollection[2],
+				(ParameterAttributes)paramCollection[0], _TBStack[_Stackpos]?[^1].Name ?? "no optional");
 		}
 	}
 
@@ -1247,7 +1250,7 @@ public partial class MainParsing : LexemStream
 				if (property.Value.Attributes is not (PropertyAttributes.None or PropertyAttributes.Internal))
 					continue;
 				parameters.Add(new(property.Value.NStarType,
-					property.Key, ParameterAttributes.Optional, NullString));
+					new(RandomVarName()), ParameterAttributes.Optional, NullString));
 			}
 		if (C.UserDefinedProperties.TryGetValue(container, out var properties)
 			&& properties.Length != 0
@@ -1326,13 +1329,31 @@ public partial class MainParsing : LexemStream
 			AddPropertyAttribute2(PropertyAttributes.Static | PropertyAttributes.Const);
 			pos++;
 		}
-		else if (pos < end && lexems[pos].Type == LexemType.Identifier && lexems[pos].String == "required")
+		else
 		{
-			if (mask >= 2)
-				GenerateMessage(0x2035, pos - 1, false);
-			else
-				AddPropertyAttribute2(PropertyAttributes.Required);
-			pos++;
+			if (IsCurrentLexemKeyword("new"))
+			{
+				AddPropertyAttribute2(PropertyAttributes.New);
+				pos++;
+			}
+			if (IsCurrentLexemKeyword(Abstract))
+			{
+				AddPropertyAttribute2(PropertyAttributes.Abstract);
+				pos++;
+			}
+			else if (IsCurrentLexemKeyword(Sealed))
+			{
+				AddPropertyAttribute2(PropertyAttributes.Sealed);
+				pos++;
+			}
+			else if (pos < end && lexems[pos].Type == LexemType.Identifier && lexems[pos].String == "required")
+			{
+				if (mask >= 2)
+					GenerateMessage(0x2035, pos - 1, false);
+				else
+					AddPropertyAttribute2(PropertyAttributes.Required);
+				pos++;
+			}
 		}
 		if (IsCurrentLexemKeyword(nameof(Constructor)))
 		{
@@ -1348,14 +1369,14 @@ public partial class MainParsing : LexemStream
 
 	private bool Property2()
 	{
-		if (IsCurrentLexemKeyword(nameof(Function)))
+		if (_ExtraStack[_Stackpos - 1] is not List<object> paramCollection || IsCurrentLexemKeyword(nameof(Function)))
 			return _SuccessStack[_Stackpos] = false;
-		if (extra is NStarType NStarType && _ExtraStack[_Stackpos - 1] is List<object> l)
+		if (extra is NStarType NStarType)
 		{
 			if (NStarType.MainType.Equals(RecursiveBlockStack))
 				ValidateTypeName();
-			else if (((PropertyAttributes)l[0] & (PropertyAttributes.Private | PropertyAttributes.Protected)) == 0
-				|| ((PropertyAttributes)l[0] & PropertyAttributes.Const) == PropertyAttributes.Const)
+			else if (((PropertyAttributes)paramCollection[0] & (PropertyAttributes.Private | PropertyAttributes.Protected)) == 0
+				|| ((PropertyAttributes)paramCollection[0] & PropertyAttributes.Const) == PropertyAttributes.Const)
 				ValidateOpenName();
 			else
 				ValidateLocalName(NStarType);
@@ -1367,12 +1388,15 @@ public partial class MainParsing : LexemStream
 			|| pos + 1 < end && IsCurrentLexemOther("\r\n") && IsLexemOther(pos + 1, OpeningFigure)) && GetSet() is bool getSet)
 			return getSet;
 		if (IsCurrentLexemOperator("="))
+		{
+			if (!ValidateAbstract())
+				return false;
 			return IncreaseStack("Expr", currentTask: nameof(PropertyClosing),
 				pos_: pos + 1, applyPos: true, applyCurrentTask: true);
+		}
 		else
 		{
-			if (_ExtraStack[_Stackpos - 1] is List<object> l2
-				&& ((PropertyAttributes)l2[0] & PropertyAttributes.Const) == PropertyAttributes.Const)
+			if (((PropertyAttributes)paramCollection[0] & PropertyAttributes.Const) == PropertyAttributes.Const)
 			{
 				GenerateMessage(0x203D, pos, false);
 				while (!IsCurrentLexemTerminator())
@@ -1390,8 +1414,8 @@ public partial class MainParsing : LexemStream
 			pos++;
 			if (IsCurrentLexemOther(OpeningFigure))
 				pos++;
-			if (_ExtraStack[_Stackpos - 1] is List<object> l
-				&& ((PropertyAttributes)l[0] & PropertyAttributes.Const) == PropertyAttributes.Const)
+			if (_ExtraStack[_Stackpos - 1] is List<object> paramCollection
+				&& ((PropertyAttributes)paramCollection[0] & PropertyAttributes.Const) == PropertyAttributes.Const)
 			{
 				GenerateMessage(0x203C, pos - 1, false);
 				CloseBracket(ref pos, ClosingFigure, ref errors, false);
@@ -1403,8 +1427,12 @@ public partial class MainParsing : LexemStream
 			if (!CheckIdentifier("get"))
 				return false;
 			if (IsCurrentLexemOperator("=>"))
+			{
+				if (!ValidateAbstract())
+					return false;
 				return IncreaseStack(LambdaExpr, currentTask: nameof(PropertyGet), pos_: pos + 1, applyPos: true,
 					applyCurrentTask: true, applyCurrentErl: true);
+			}
 			else if (IsCurrentLexemOperator(","))
 				pos++;
 			else
@@ -1455,16 +1483,28 @@ public partial class MainParsing : LexemStream
 			else
 				return EndWithError(0x2008, pos, false, "\"" + string_ + "\"");
 		}
+		bool ValidateAbstract()
+		{
+			if (((PropertyAttributes)paramCollection[0] & PropertyAttributes.Abstract) == PropertyAttributes.Abstract)
+			{
+				GenerateMessage(0x2049, pos, false);
+				while (!IsCurrentLexemTerminator())
+					pos++;
+				return EndWithEmpty();
+			}
+			return true;
+		}
 	}
 
 	private bool PropertyGet()
 	{
-		if (!success || _ExtraStack[_Stackpos - 1] is not List<object> l)
+		if (!success || _ExtraStack[_Stackpos - 1] is not List<object> paramCollection)
 			return _SuccessStack[_Stackpos] = false;
+		AddPropertyAttribute2(PropertyAttributes.ExplicitAccess);
 		_ErLStack[_Stackpos].AddRange(errors ?? []);
 		if (treeBranch is null)
 			return _SuccessStack[_Stackpos] = false;
-		if (((PropertyAttributes)l[0] & PropertyAttributes.Const) == PropertyAttributes.Const)
+		if (((PropertyAttributes)paramCollection[0] & PropertyAttributes.Const) == PropertyAttributes.Const)
 		{
 			_TBStack[_Stackpos] = null;
 			return EndWithError(0x2046, pos, true);
@@ -1477,6 +1517,8 @@ public partial class MainParsing : LexemStream
 			if (ValidateLexemOrEndWithError(ClosingFigure))
 				return AddUserDefinedProperty();
 			CloseBracket(ref pos, ClosingFigure, ref errors, false);
+			if (IsCurrentLexemOperator("="))
+				GenerateMessage(0x2047, pos++, false);
 			while (!IsCurrentLexemTerminator())
 				pos++;
 			return EndWithEmpty();
@@ -1498,6 +1540,13 @@ public partial class MainParsing : LexemStream
 			{
 				_TBStack[_Stackpos] = null;
 				return EndWithError(0x2045, pos, true);
+			}
+			if (((PropertyAttributes)paramCollection[0] & PropertyAttributes.Abstract) == PropertyAttributes.Abstract)
+			{
+				GenerateMessage(0x2049, pos, false);
+				while (!IsCurrentLexemTerminator())
+					pos++;
+				return EndWithEmpty();
 			}
 			return IncreaseStack(LambdaExpr, currentTask: nameof(PropertySet), pos_: pos + 1, applyPos: true,
 				applyCurrentTask: true, applyCurrentErl: true);
@@ -1525,6 +1574,8 @@ public partial class MainParsing : LexemStream
 		IsCurrentLexemTerminator();
 		if (ValidateLexemOrEndWithError(ClosingFigure))
 			return AddUserDefinedProperty();
+		if (IsCurrentLexemOperator("="))
+			GenerateMessage(0x2047, pos++, false);
 		CloseBracket(ref pos, ClosingFigure, ref errors, false);
 		while (!IsCurrentLexemTerminator())
 			pos++;
@@ -1533,13 +1584,13 @@ public partial class MainParsing : LexemStream
 
 	private bool PropertyClosing()
 	{
-		if (!success || _ExtraStack[_Stackpos - 1] is not List<object> l)
+		if (!success || _ExtraStack[_Stackpos - 1] is not List<object> paramCollection)
 			return _SuccessStack[_Stackpos] = false;
 		if (!IsCurrentLexemTerminator())
 			return EndWithError(0x2002, pos, false);
 		_ErLStack[_Stackpos].AddRange(errors ?? []);
 		_TBStack[_Stackpos]?.Add(treeBranch ?? TreeBranch.DoNotAdd());
-		if (((PropertyAttributes)l[0] & PropertyAttributes.Const) == PropertyAttributes.Const)
+		if (((PropertyAttributes)paramCollection[0] & PropertyAttributes.Const) == PropertyAttributes.Const)
 			return AddUserDefinedConstant();
 		return AddUserDefinedProperty();
 	}
@@ -1582,8 +1633,17 @@ public partial class MainParsing : LexemStream
 	{
 		if (increasePos)
 			pos++;
-		_TBStack[_Stackpos] = new(treeString, pos - 1, pos, container);
+		_TBStack[_Stackpos] = new(treeString, pos, container);
 		_ExtraStack[_Stackpos - 1] = (_ExtraStack[_Stackpos - 1] as List<object> ?? []).Append((object)atrribute);
+	}
+
+	private void AddPropertyAttribute2(PropertyAttributes attribute)
+	{
+		if (_ExtraStack[_Stackpos - 1] is List<object> paramCollection)
+		{
+			paramCollection[0] = (PropertyAttributes)paramCollection[0] | attribute;
+			_ExtraStack[_Stackpos - 1] = paramCollection;
+		}
 	}
 
 	private bool AddExtraAndIdentifier()
@@ -1605,27 +1665,18 @@ public partial class MainParsing : LexemStream
 		return false;
 	}
 
-	private void AddPropertyAttribute2(PropertyAttributes attribute)
-	{
-		if (_ExtraStack[_Stackpos - 1] is List<object> l)
-		{
-			l[0] = (PropertyAttributes)l[0] | attribute;
-			_ExtraStack[_Stackpos - 1] = l;
-		}
-	}
-
 	private bool AddUserDefinedProperty()
 	{
-		if (_ExtraStack[_Stackpos - 1] is not List<object> l)
+		if (_ExtraStack[_Stackpos - 1] is not List<object> paramCollection)
 			return Default();
-		var NStarType = (NStarType)l[1];
+		var NStarType = (NStarType)paramCollection[1];
 		if (!C.UserDefinedProperties.TryGetValue(container, out var containerProperties))
 		{
 			containerProperties = [];
 			C.UserDefinedProperties.Add(container, containerProperties);
 		}
-		var attributes = (PropertyAttributes)l[0];
-		var name = (String)l[2];
+		var attributes = (PropertyAttributes)paramCollection[0];
+		var name = (String)paramCollection[2];
 		if ((attributes & (PropertyAttributes.Private | PropertyAttributes.Protected | PropertyAttributes.Internal
 			| PropertyAttributes.SetOnce | PropertyAttributes.Required))
 			== (PropertyAttributes.SetOnce | PropertyAttributes.Required))
@@ -1667,16 +1718,16 @@ public partial class MainParsing : LexemStream
 
 	private bool AddUserDefinedConstant()
 	{
-		if (_ExtraStack[_Stackpos - 1] is not List<object> l)
+		if (_ExtraStack[_Stackpos - 1] is not List<object> paramCollection)
 			return Default();
-		var NStarType = (NStarType)l[1];
+		var NStarType = (NStarType)paramCollection[1];
 		if (!C.UserDefinedConstants.TryGetValue(container, out var containerConstants))
 		{
 			containerConstants = [];
 			C.UserDefinedConstants.Add(container, containerConstants);
 		}
-		var attributes = (ConstantAttributes)l[0];
-		var name = (String)l[2];
+		var attributes = (ConstantAttributes)paramCollection[0];
+		var name = (String)paramCollection[2];
 		if (containerConstants.ContainsKey(name))
 		{
 			GenerateMessage(0x2021, start, true, name);

@@ -1,6 +1,6 @@
 ﻿global using NStar.Core;
 global using NStar.Dictionaries;
-global using NStar.Linq;
+global using NStar.ExtLinq;
 global using NStar.MathLib;
 global using System;
 global using static PL051.NStar.NStarType;
@@ -214,12 +214,12 @@ public class BuiltInMemberCollections
 		{ (SystemName, nameof(PlatformNotSupportedException)), typeof(PlatformNotSupportedException) },
 		{ (SystemName, nameof(Predicate<>)), typeof(Predicate<>) },
 		{ (SystemName, nameof(ReadOnlySpan<>)), typeof(ReadOnlySpan<>) },
-		{ (SystemName, nameof(RedStarLinq)), typeof(RedStarLinq) },
-		{ (SystemName, nameof(RedStarLinqExtras)), typeof(RedStarLinqExtras) },
-		{ (SystemName, nameof(RedStarLinqParallel)), typeof(RedStarLinqParallel) },
-		{ (SystemName, nameof(RedStarLinqMath)), typeof(RedStarLinqMath) },
-		{ (SystemName, nameof(RedStarLinqMathExtras)), typeof(RedStarLinqMathExtras) },
-		{ (SystemName, nameof(RedStarLinqRemoveDoubles)), typeof(RedStarLinqRemoveDoubles) },
+		{ (SystemName, nameof(RedStarSoftLinq)), typeof(RedStarSoftLinq) },
+		{ (SystemName, nameof(RedStarSoftLinqExtras)), typeof(RedStarSoftLinqExtras) },
+		{ (SystemName, nameof(RedStarSoftLinqParallel)), typeof(RedStarSoftLinqParallel) },
+		{ (SystemName, nameof(RedStarSoftLinqMath)), typeof(RedStarSoftLinqMath) },
+		{ (SystemName, nameof(RedStarSoftLinqMathExtras)), typeof(RedStarSoftLinqMathExtras) },
+		{ (SystemName, nameof(RedStarRemoveDoubles)), typeof(RedStarRemoveDoubles) },
 		{ (SystemName, nameof(Span<>)), typeof(Span<>) },
 		{ (SystemName, nameof(SystemException)), typeof(SystemException) },
 		{ (SystemCollections, nameof(Chain)), typeof(Chain) },
@@ -274,7 +274,7 @@ public class BuiltInMemberCollections
 	/// </summary>
 	public static Mirror<(String Namespace, String Type), Type> IOTypes { get; } = new()
 	{
-		{ (SystemName, nameof(RedStarLinqDictionaries)), typeof(RedStarLinqDictionaries) },
+		{ (SystemName, nameof(RedStarDictionaries)), typeof(RedStarDictionaries) },
 		{ (SystemName, nameof(RefBox<>)), typeof(RefBox<>) },
 		{ (SystemCollections, nameof(BaseDictionary<,,>)), typeof(BaseDictionary<,,>) },
 		{ (SystemCollections, nameof(BaseHashSet<,>)), typeof(BaseHashSet<,>) },
@@ -1031,7 +1031,7 @@ public class BuiltInMemberCollections
 	/// </summary>
 	public static SortedDictionary<String, String> OutdatedNamespaces { get; } = new()
 	{
-		{ "System.Collections.Generic", SystemCollections }, { "System.Linq", "RedStarLinq" },
+		{ "System.Collections.Generic", SystemCollections }, { "System.Linq", "RedStarSoftLinq" },
 		{ "System.Windows", SystemGUI }, { "System.Windows.Forms", SystemGUI }
 	};
 

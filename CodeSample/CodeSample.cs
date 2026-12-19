@@ -1,5 +1,5 @@
 ﻿global using NStar.Core;
-global using NStar.Linq;
+global using NStar.ExtLinq;
 global using NStar.Mpir;
 global using System;
 global using static System.Math;

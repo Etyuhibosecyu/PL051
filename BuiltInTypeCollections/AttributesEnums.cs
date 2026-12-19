@@ -6,7 +6,7 @@ public enum TypeAttributes
 	None = 0,
 	Sealed = 1,
 	Abstract = 2,
-	Static = 3,
+	Static = Sealed | Abstract,
 	Struct = 4,
 	Enum = 5,
 	Interface = 6,
@@ -31,6 +31,10 @@ public enum PropertyAttributes
 	PrivateSet = 128,
 	ProtectedSet = 256,
 	Required = 512,
+	Abstract = 1024,
+	Sealed = 1 << 11,
+	New = Abstract | Sealed,
+	ExplicitAccess = 1 << 12,
 }
 
 [Flags]
@@ -55,7 +59,7 @@ public enum FunctionAttributes
 	Multiconst = 32,
 	Abstract = 64,
 	Sealed = 128,
-	New = 192,
+	New = Abstract | Sealed,
 	Async = 256,
 	IO = 512,
 	Extent = 1024,

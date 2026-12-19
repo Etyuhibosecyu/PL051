@@ -4,7 +4,7 @@ global using Avalonia.Markup.Xaml;
 global using PL051.NStar.ViewModels;
 global using PL051.NStar.Views;
 global using NStar.Core;
-global using NStar.Linq;
+global using NStar.ExtLinq;
 global using System;
 global using System.Diagnostics;
 global using System.IO;

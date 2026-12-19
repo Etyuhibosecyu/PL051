@@ -1,5 +1,5 @@
 ﻿global using NStar.Core;
-global using NStar.Linq;
+global using NStar.ExtLinq;
 global using System;
 global using System.Diagnostics.CodeAnalysis;
 global using static NStar.Core.Extents;
@@ -135,7 +135,8 @@ public static class TypeChecks
 		return false;
 	}
 
-	private static bool IsEqualOrDerivedNetType(this BuiltInMemberCollections C, NStarType sourceType, NStarType destinationType)
+	private static bool IsEqualOrDerivedNetType(this BuiltInMemberCollections C,
+		NStarType sourceType, NStarType destinationType)
 	{
 		if (sourceType.MainType.TryPeek(out var sourceBlock))
 		{
@@ -315,8 +316,9 @@ public static class TypeChecks
 		return false;
 	}
 
-	public static bool IsNotImplementedMember(BlockStack type, String member) => NotImplementedMembers.TryGetValue(type, out var containerMembers)
-			&& containerMembers.Contains(member);
+	public static bool IsNotImplementedMember(BlockStack type, String member) =>
+		NotImplementedMembers.TryGetValue(type, out var containerMembers)
+		&& containerMembers.Contains(member);
 
 	public static bool IsOutdatedMember(BlockStack type, String member, out String? useInstead)
 	{
@@ -327,8 +329,9 @@ public static class TypeChecks
 		return false;
 	}
 
-	public static bool IsReservedMember(BlockStack type, String member) => ReservedMembers.TryGetValue(type, out var containerMembers)
-			&& containerMembers.Contains(member);
+	public static bool IsReservedMember(BlockStack type, String member) =>
+		ReservedMembers.TryGetValue(type, out var containerMembers)
+		&& containerMembers.Contains(member);
 
 	public static NStarType ReplaceRestrictions(NStarType sourceType, NStarType targetType,
 		List<String> sourceRestrictions)
@@ -378,7 +381,8 @@ public static class TypeChecks
 		}
 	}
 
-	public static bool TryGetSingularTupleSizeLimit(this BuiltInMemberCollections C, NStarType type, [MaybeNullWhen(false)] out int limit)
+	public static bool TryGetSingularTupleSizeLimit(this BuiltInMemberCollections C, NStarType type,
+		[MaybeNullWhen(false)] out int limit)
 	{
 		if (type.Equals(BoolType))
 		{
@@ -473,7 +477,8 @@ public static class TypeChecks
 		}
 	}
 
-	public static bool TypeExists(this BuiltInMemberCollections C, (BlockStack Container, String Type) containerType, [MaybeNullWhen(false)] out Type netType)
+	public static bool TypeExists(this BuiltInMemberCollections C, (BlockStack Container, String Type) containerType,
+		[MaybeNullWhen(false)] out Type netType)
 	{
 		if (PrimitiveTypes.TryGetValue(containerType.Type, out netType))
 			return true;

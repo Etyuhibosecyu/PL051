@@ -1713,24 +1713,24 @@ return x;", NullString, @"Wreck 901E in line 1 at position 15: the IO context ca
 ")]
 	[DataRow(@"IO null Function F(int n)
 {
-	System.RedStarLinq.ToList((5, 10, 15, 20, 25));
+	System.RedStarSoftLinq.ToList((5, 10, 15, 20, 25));
 }
 var x = 5;
 x += 3;
-return x;", NullString, @"Error 4028 in line 3 at position 28: incompatibility between the type of the parameter of the call ""byte[5]"" and all possible types of the parameter of the function (""System.Collections.IEnumerable[T]"")
+return x;", NullString, @"Error 4028 in line 3 at position 32: incompatibility between the type of the parameter of the call ""byte[5]"" and all possible types of the parameter of the function (""System.Collections.IEnumerable[T]"")
 ")]
 	[DataRow(@"IO int Function F(int n)
 {
-	System.RedStarLinq.ToList((5, 10, 15, 20, 25));
+	System.RedStarSoftLinq.ToList((5, 10, 15, 20, 25));
 	return n * n;
 }
 var x = 5;
 x += 3;
-return x;", NullString, @"Error 4028 in line 3 at position 28: incompatibility between the type of the parameter of the call ""byte[5]"" and all possible types of the parameter of the function (""System.Collections.IEnumerable[T]"")
+return x;", NullString, @"Error 4028 in line 3 at position 32: incompatibility between the type of the parameter of the call ""byte[5]"" and all possible types of the parameter of the function (""System.Collections.IEnumerable[T]"")
 ")]
 	[DataRow(@"IO null Function F(int n)
 {
-	(IO System.RedStarLinq).ToList[int]((5, 10, 15, 20, 25));
+	(IO System.RedStarSoftLinq).ToList[int]((5, 10, 15, 20, 25));
 }
 var x = 5;
 x += 3;
@@ -1738,7 +1738,7 @@ return x;
 ", "8", "Ошибок нет")]
 	[DataRow(@"IO int Function F(int n)
 {
-	(IO System.RedStarLinq).ToList[int]((5, 10, 15, 20, 25));
+	(IO System.RedStarSoftLinq).ToList[int]((5, 10, 15, 20, 25));
 	return n * n;
 }
 var x = 5;
@@ -1747,7 +1747,7 @@ return x;
 ", "8", "Ошибок нет")]
 	[DataRow(@"null Function F(int n)
 {
-	(IO System.RedStarLinq).ToList[int]((5, 10, 15, 20, 25));
+	(IO System.RedStarSoftLinq).ToList[int]((5, 10, 15, 20, 25));
 }
 var x = 5;
 x += 3;
@@ -1755,7 +1755,7 @@ return x;", NullString, @"Wreck 901E in line 3 at position 2: the IO context can
 ")]
 	[DataRow(@"int Function F(int n)
 {
-	(IO System.RedStarLinq).ToList[int]((5, 10, 15, 20, 25));
+	(IO System.RedStarSoftLinq).ToList[int]((5, 10, 15, 20, 25));
 	return n * n;
 }
 var x = 5;
@@ -2531,7 +2531,7 @@ return list;
 Error 4082 in line 2 at position 11: the index operator and the range operator work only with the positive numbers
 ")]
 	[DataRow(@"using System
-return RedStarLinq.ToList[char](""Hello, world!"").Convert(x => x + 1)
+return RedStarSoftLinq.ToList[char](""Hello, world!"").Convert(x => x + 1)
 ", "(73, 102, 109, 109, 112, 45, 33, 120, 112, 115, 109, 101, 34)", "Ошибок нет")]
 	[DataRow(@"using System
 return ""Hello, world!"".ToList[char]().Convert(x => x + 1)
@@ -2809,10 +2809,10 @@ IO TcpListener tcpListener = new((IO IPAddress).Any, 11000)
 tcpListener.Start()
 var client = tcpListener.AcceptTcpClient()
 var stream = client.GetStream()
-() byte receiveLen = RedStarLinq.EmptyList[byte](4)
+() byte receiveLen = RedStarSoftLinq.EmptyList[byte](4)
 stream.ReadExactly(receiveLen)
 var receiveLen2 = BitConverter.ToInt(receiveLen)
-var receive = RedStarLinq.EmptyList[byte](receiveLen2)
+var receive = RedStarSoftLinq.EmptyList[byte](receiveLen2)
 stream.ReadExactly(receive)
 return Encoding.UTF8.GetString(receive).ToString()
 ", NullString, "Ошибок нет")]
@@ -4088,7 +4088,7 @@ Error 2007 in line 14 at position 7: unrecognized construction
 Error 4001 in line 15 at position 8: the identifier ""myCat"" is not defined in this location
 Error 4001 in line 15 at position 23: the identifier ""myCat"" is not defined in this location
 ")]
-	[DataRow(@"Class Cat : System.RedStarLinqExtras
+	[DataRow(@"Class Cat : System.RedStarSoftLinqExtras
 {
 	string Function Speak()
 	{
@@ -5202,13 +5202,13 @@ const [(typename T1, typename T2), (Class)] Pair = new(
 
 var pair = new Pair[int, string](100, ""Status"", ((5, ""A""), (10, ""B""), (15, ""C"")));
 var x = pair.First + "": "" + pair.Second + "" - ""
-x += string.Join("", "", RedStarLinq.Convert(pair.List, x => x[1] + "", "" + x[2]))
+x += string.Join("", "", RedStarSoftLinq.Convert(pair.List, x => x[1] + "", "" + x[2]))
 var pair2 = new Pair[string, string](""Name"", ""Status"", ((""A"", ""X""), (""B"", ""Y""), (""C"", ""Z"")));
 var y = pair2.First + "": "" + pair2.Second + "" - ""
-y += string.Join("", "", RedStarLinq.Convert(pair2.List, x => x[1] + "", "" + x[2]))
+y += string.Join("", "", RedStarSoftLinq.Convert(pair2.List, x => x[1] + "", "" + x[2]))
 var pair3 = new Pair[int, int](100, 255, ((5, 8), (10, 16), (15, 24)));
 var z = pair3.First + "": "" + pair3.Second + "" - ""
-z += string.Join("", "", RedStarLinq.Convert(pair3.List, x => x[1] + "", "" + x[2]))
+z += string.Join("", "", RedStarSoftLinq.Convert(pair3.List, x => x[1] + "", "" + x[2]))
 return (x, y, z);
 ", @"(""100: Status - 5, A, 10, B, 15, C"", ""Name: Status - A, X, B, Y, C, Z"", ""100: 255 - 5, 8, 10, 16, 15, 24"")", "Ошибок нет")]
 	[DataRow(@"using System;
@@ -5228,13 +5228,13 @@ const var Pair = new [(typename T1, typename T2), (Class)](
 
 var pair = new Pair[int, string](100, ""Status"", ((5, ""A""), (10, ""B""), (15, ""C"")));
 var x = pair.First + "": "" + pair.Second + "" - ""
-x += string.Join("", "", RedStarLinq.Convert(pair.List, x => x[1] + "", "" + x[2]))
+x += string.Join("", "", RedStarSoftLinq.Convert(pair.List, x => x[1] + "", "" + x[2]))
 var pair2 = new Pair[string, string](""Name"", ""Status"", ((""A"", ""X""), (""B"", ""Y""), (""C"", ""Z"")));
 var y = pair2.First + "": "" + pair2.Second + "" - ""
-y += string.Join("", "", RedStarLinq.Convert(pair2.List, x => x[1] + "", "" + x[2]))
+y += string.Join("", "", RedStarSoftLinq.Convert(pair2.List, x => x[1] + "", "" + x[2]))
 var pair3 = new Pair[int, int](100, 255, ((5, 8), (10, 16), (15, 24)));
 var z = pair3.First + "": "" + pair3.Second + "" - ""
-z += string.Join("", "", RedStarLinq.Convert(pair3.List, x => x[1] + "", "" + x[2]))
+z += string.Join("", "", RedStarSoftLinq.Convert(pair3.List, x => x[1] + "", "" + x[2]))
 return (x, y, z);
 ", @"(""100: Status - 5, A, 10, B, 15, C"", ""Name: Status - A, X, B, Y, C, Z"", ""100: 255 - 5, 8, 10, 16, 15, 24"")", "Ошибок нет")]
 	[DataRow(@"using System;
@@ -5254,13 +5254,13 @@ const [(typename T1, typename T2), (Class)] Pair = new [(typename T1, typename T
 
 var pair = new Pair[int, string](100, ""Status"", ((5, ""A""), (10, ""B""), (15, ""C"")));
 var x = pair.First + "": "" + pair.Second + "" - ""
-x += string.Join("", "", RedStarLinq.Convert(pair.List, x => x[1] + "", "" + x[2]))
+x += string.Join("", "", RedStarSoftLinq.Convert(pair.List, x => x[1] + "", "" + x[2]))
 var pair2 = new Pair[string, string](""Name"", ""Status"", ((""A"", ""X""), (""B"", ""Y""), (""C"", ""Z"")));
 var y = pair2.First + "": "" + pair2.Second + "" - ""
-y += string.Join("", "", RedStarLinq.Convert(pair2.List, x => x[1] + "", "" + x[2]))
+y += string.Join("", "", RedStarSoftLinq.Convert(pair2.List, x => x[1] + "", "" + x[2]))
 var pair3 = new Pair[int, int](100, 255, ((5, 8), (10, 16), (15, 24)));
 var z = pair3.First + "": "" + pair3.Second + "" - ""
-z += string.Join("", "", RedStarLinq.Convert(pair3.List, x => x[1] + "", "" + x[2]))
+z += string.Join("", "", RedStarSoftLinq.Convert(pair3.List, x => x[1] + "", "" + x[2]))
 return (x, y, z);
 ", @"(""100: Status - 5, A, 10, B, 15, C"", ""Name: Status - A, X, B, Y, C, Z"", ""100: 255 - 5, 8, 10, 16, 15, 24"")", "Ошибок нет")]
 	[DataRow(@"const BaseStack = new [typename T, (abstract Class)](var T:
@@ -8030,6 +8030,171 @@ c.Backing = 100
 return (c.Backing, c.K, c.K())
 ", NullString, @"Error 4046 in line 12 at position 27: this expression is not a function or a delegate, cannot call it
 ")]
+	[DataRow(@"abstract Class Abstract
+{
+	real Backing
+}
+Class Celsius : Abstract
+{
+	real K
+	{
+		get => Backing + 273.15
+	}
+}
+Celsius c = new()
+c.Backing = 100
+return (c.Backing, c.K)
+", "(100, 373.15)", "Ошибок нет")]
+	[DataRow(@"abstract Class Abstract
+{
+	real Backing
+}
+Class Celsius : Abstract
+{
+	real K
+	{
+		get => Backing + 273.15,
+		set => Backing = value - 273.15
+	}
+}
+Celsius c = new()
+Abstract a = c
+c.K = 100
+return (a.Backing, c.K)
+", "(-173.14999999999998, 100)", "Ошибок нет")]
+	[DataRow(@"abstract Class Abstract
+{
+	abstract real Backing
+}
+Class Celsius : Abstract
+{
+	real K
+	{
+		get => Backing + 273.15,
+		set => Backing = value - 273.15
+	}
+}
+Celsius c = new()
+Abstract a = c
+c.K = 100
+return (a.Backing, c.K)
+", "(-173.14999999999998, 100)", "Ошибок нет")]
+	[DataRow(@"Class A
+{
+	int Count { get, set }
+}
+Class B : A
+{
+	int Count { get, set }
+}
+B b = new()
+b.Count = 5
+A a = b
+return a.Count
+", "5", "Ошибок нет")]
+	[DataRow(@"Class Celsius
+{
+	real backing
+	real F { get => backing * 1.8 + 32, set => backing = (value - 32) / 1.8 }
+}
+Class Kelvin : Celsius
+{
+	real K { get => backing + 273.15, set => backing = value - 273.15 }
+}
+Kelvin k = new()
+k.F = 100
+return k.K
+", "310.92777777777775", "Ошибок нет")]
+	[DataRow(@"Class A
+{
+	int Count { get, set }
+}
+Class C : A
+{
+	new int Count { get, set }
+}
+C c = new()
+c.Count = 9
+A a = c
+return (a.Count, c.Count)
+", "(0, 9)", "Ошибок нет")]
+	[DataRow(@"Class A
+{
+	int Count { get, set }
+}
+Class B : A
+{
+	new int Count { get, set }
+}
+Class C : B
+{
+	new int Count { get, set }
+}
+C c = new()
+c.Count = 9
+B b = c
+b.Count = 18
+A a = b
+return (a.Count, b.Count, c.Count)
+", "(0, 18, 9)", "Ошибок нет")]
+	[DataRow(@"Class S
+{
+	sealed int Count { get, set }
+}
+Class T : S
+{
+	int Count { get, set }
+}
+", NullString, "Warning 8023 in line 7 at position 1: the property \"Count\" has the same name as its base property with the same name" +
+				" but it also has the significant differences such as the access modifier or the type," +
+				" so it cannot override that base property and creates a new one;" +
+				" if this is intentional, add the \"new\" keyword, otherwise fix the differences\r\n")]
+	[DataRow(@"Class Vis
+{
+	int Pub { get, set }
+	private int Priv { get, set }
+	protected int Prot { get, set }
+}
+Class Vis2 : Vis
+{
+	int Function Test()
+	{
+		Prot = 1
+		return Priv
+	}
+}
+Vis v = new()
+v.Pub
+v.Priv
+v.Prot
+", NullString, @"Error 4030 in line 12 at position 9: the property ""Vis.Priv"" is inaccessible from here
+Error 4030 in line 17 at position 2: the property ""Vis.Priv"" is inaccessible from here
+Error 4030 in line 18 at position 2: the property ""Vis.Prot"" is inaccessible from here
+")]
+	[DataRow(@"Class A
+{
+	int X { get, set }
+}
+Class B : A
+{
+	real X { get, set }
+}
+", NullString, "Warning 8023 in line 7 at position 1: the property \"X\" has the same name as its base property with the same name" +
+				" but it also has the significant differences such as the access modifier or the type," +
+				" so it cannot override that base property and creates a new one;" +
+				" if this is intentional, add the \"new\" keyword, otherwise fix the differences\r\n")]
+	[DataRow(@"Class A
+{
+	int Count { get }
+}
+Class C : A
+{
+	int Count { get, set }
+}
+", NullString, "Warning 8023 in line 7 at position 1: the property \"Count\" has the same name as its base property with the same name" +
+				" but it also has the significant differences such as the access modifier or the type," +
+				" so it cannot override that base property and creates a new one;" +
+				" if this is intentional, add the \"new\" keyword, otherwise fix the differences\r\n")]
 	[DataRow(@"Interface IMyInterface
 {
 	real Value { get }
@@ -8209,8 +8374,8 @@ public class FuncDictionaryTests
 		Random actionsRandom = new(1234567890);
 		var counter = 0;
 	l1:
-		var arr = RedStarLinq.FillArray(random.Next(1, 100), _ => (Key: random.Next(100), Value: (Func<int, int>)(key => (int)Round(Sin(key) * 1000))));
-		var arr2 = RedStarLinq.FillArray(random2.Next(1, 100), _ => (Key: random2.Next(100), Value: (Func<int, int>)(key => (int)Round(Sin(key) * 1000))));
+		var arr = RedStarSoftLinq.FillArray(random.Next(1, 100), _ => (Key: random.Next(100), Value: (Func<int, int>)(key => (int)Round(Sin(key) * 1000))));
+		var arr2 = RedStarSoftLinq.FillArray(random2.Next(1, 100), _ => (Key: random2.Next(100), Value: (Func<int, int>)(key => (int)Round(Sin(key) * 1000))));
 		FuncDictionary<int, int> dic = new(new(arr2), []);
 		var dic2 = E.ToDictionary(arr.RemoveDoubles(x => x.Key), x => x.Key, x => x.Value);
 		var actions = new[] { () =>

@@ -1,6 +1,6 @@
 ﻿global using NStar.Core;
 global using NStar.Dictionaries;
-global using NStar.Linq;
+global using NStar.ExtLinq;
 global using NStar.MathLib;
 global using System;
 global using System.Diagnostics;
@@ -165,7 +165,7 @@ public sealed class TreeBranch
 	}
 
 	public override bool Equals(object? obj) => obj is TreeBranch m && (ReferenceEquals(this, m) || Name == m.Name
-		&& (Extra?.Equals(m.Extra) ?? m.Extra is null) && RedStarLinq.Equals(Elements, m.Elements, (x, y) => x.Equals(y)));
+		&& (Extra?.Equals(m.Extra) ?? m.Extra is null) && RedStarSoftLinq.Equals(Elements, m.Elements, (x, y) => x.Equals(y)));
 
 	public override int GetHashCode() => Name.GetHashCode() ^ Elements.GetHashCode() ^ (Extra?.GetHashCode() ?? 77777777);
 
@@ -187,7 +187,7 @@ public sealed class TreeBranch
 	private string ToString(BlockStack container)
 	{
 		string? infoString;
-		if (RedStarLinq.Equals(container, Container))
+		if (RedStarSoftLinq.Equals(container, Container))
 			infoString = Name.ToString();
 		else if (Container.StartsWith(container))
 			infoString = Name + ("@" + string.Join(".", Container.Skip(container.Length).ToArray(x => x.ToString())));
@@ -200,7 +200,7 @@ public sealed class TreeBranch
 	}
 
 	public static bool operator ==(TreeBranch? x, TreeBranch? y) => x is null && y is null || x is not null && y is not null
-		&& (ReferenceEquals(x, y) || x.Name == y.Name && RedStarLinq.Equals(x.Elements, y.Elements, (x, y) => x.Equals(y))
+		&& (ReferenceEquals(x, y) || x.Name == y.Name && RedStarSoftLinq.Equals(x.Elements, y.Elements, (x, y) => x.Equals(y))
 		&& (x.Extra?.Equals(y.Extra) ?? y.Extra is null));
 
 	public static bool operator !=(TreeBranch? x, TreeBranch? y) => !(x == y);

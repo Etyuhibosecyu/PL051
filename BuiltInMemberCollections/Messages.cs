@@ -124,8 +124,10 @@ public static class Messages
 			0x2044 => "the labeled loop cannot have the condition",
 			0x2045 => "the property cannot have the explicit access methods and the automatic ones at the same time",
 			0x2046 => "the constant cannot have the explicit access methods",
+			0x2047 => "the property cannot have the explicit access methods and the initializer at the same time",
 			0x2048 => "goto is a bad operator, it worsens the organization of the code;" +
 				" PL051 refused from its using intentionally",
+			0x2049 => "the abstract property cannot have the explicit access methods or the initializer",
 			0x4000 => $"internal compiler error #{parameters[0]}",
 			0x4001 => $"the identifier \"{parameters[0]}\" is not defined in this location",
 			0x4002 => "cannot apply this operator to this constant",
@@ -318,6 +320,10 @@ public static class Messages
 				" place the call directly in the function core block, without any conditions, loops, try-catch or subblocks," +
 				" otherwise the optimization will not work",
 			0x8022 => "the labeled loop is an internal technical feature of PL051 which should not be used in the user code",
+			0x8023 => "the property \"" + parameters[0] + "\" has the same name as its base property with the same name" +
+				" but it also has the significant differences such as the access modifier or the type," +
+				" so it cannot override that base property and creates a new one;" +
+				" if this is intentional, add the \"new\" keyword, otherwise fix the differences",
 			0x9000 => "unexpected end of code reached; expected: single quote",
 			0x9001 => "there must be a single character or a single escape-sequence in the single quotes",
 			0x9002 => "unexpected end of code reached; expected: double quote",

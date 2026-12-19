@@ -1,9 +1,12 @@
 ﻿global using NStar.Core;
-global using NStar.Linq;
+global using NStar.ExtLinq;
 global using NStar.MathLib.Extras;
 global using System;
+global using System.Diagnostics;
 global using System.Diagnostics.CodeAnalysis;
 global using System.Reflection;
+global using System.Runtime.CompilerServices;
+global using System.Threading.Tasks;
 global using static NStar.Core.Extents;
 global using static PL051.NStar.BuiltInMemberCollections;
 global using static PL051.NStar.NStarType;
@@ -12,156 +15,11 @@ global using static PL051.NStar.TypeConverters;
 global using static System.Math;
 global using G = System.Collections.Generic;
 global using String = NStar.Core.String;
-using System.Diagnostics;
-using System.Runtime.CompilerServices;
-using System.Threading.Tasks;
 
 namespace PL051.NStar;
 
 public static class MemberChecks
 {
-	public static bool PropertyExists(this BuiltInMemberCollections C, NStarType container, String name, bool @static,
-		[MaybeNullWhen(false)]
-		out UserDefinedProperty? property)
-	{
-		if (C.UserDefinedProperties.TryGetValue(container.MainType, out var containerProperties)
-			&& containerProperties.TryGetValue(name, out var a))
-		{
-			property = a;
-			return ProcessProperty(C, container, ref property);
-		}
-		else if (C.UserDefinedTypes.TryGetValue(SplitType(container.MainType), out var userDefinedType)
-			&& PropertyExists(C, userDefinedType.BaseTypes[0], name, @static, out property))
-			return ProcessProperty(C, container, ref property);
-		var containerType = SplitType(container.MainType);
-		if (!C.TypeExists(containerType, out var netType))
-		{
-			property = null;
-			return false;
-		}
-		if (!netType.TryWrap(x => x.GetProperty(name.ToString(),
-			(@static ? BindingFlags.Static : BindingFlags.Instance) | BindingFlags.Public), out var netProperty))
-			netProperty = netType.GetProperties((@static ? BindingFlags.Static : BindingFlags.Instance) | BindingFlags.Public)
-				.Find(x => x.Name == name.ToString());
-		if (netProperty is not null)
-		{
-			property = new(TypeMappingBack(netProperty.PropertyType, netType.GetGenericArguments(), container.ExtraTypes,
-				container.ExtraTypes.ToArray(x => x.Name == "type" && x.Extra is NStarType NStarType
-				? TypeMapping(C, NStarType) : typeof(void))),
-				@static ? PropertyAttributes.Static : PropertyAttributes.None, NullString);
-			return true;
-		}
-		if (!netType.TryWrap(x => x.GetField(name.ToString(),
-			(@static ? BindingFlags.Static : BindingFlags.Instance) | BindingFlags.Public), out var netField))
-			netField = netType.GetFields((@static ? BindingFlags.Static : BindingFlags.Instance) | BindingFlags.Public)
-				.Find(x => x.Name == name.ToString());
-		if (netField is not null)
-		{
-			property = new(TypeMappingBack(netField.FieldType, netType.GetGenericArguments(), container.ExtraTypes,
-				container.ExtraTypes.ToArray(x => x.Name == "type" && x.Extra is NStarType NStarType
-				? TypeMapping(C, NStarType) : typeof(void))),
-				@static ? PropertyAttributes.Static : PropertyAttributes.None, NullString);
-			return true;
-		}
-		if (@static)
-		{
-			property = null;
-			return false;
-		}
-		if (!netType.TryWrap(x => x.GetEvent(name.ToString()), out var netEvent))
-			netEvent = netType.GetEvents().Find(x => x.Name == name.ToString());
-		if (netEvent is not null)
-		{
-			var handlerType = netEvent.EventHandlerType;
-			if (handlerType is not null)
-			{
-				property = new(TypeMappingBack(handlerType, netType.GetGenericArguments(), container.ExtraTypes,
-				container.ExtraTypes.ToArray(x => x.Name == "type" && x.Extra is NStarType NStarType
-				? TypeMapping(C, NStarType) : typeof(void))),
-					PropertyAttributes.None, NullString);
-				return true;
-			}
-		}
-		property = null;
-		return false;
-	}
-
-	public static bool UserDefinedPropertyExists(this BuiltInMemberCollections C, BlockStack container, String name,
-		bool @static, [MaybeNullWhen(false)] out UserDefinedProperty? property,
-		[MaybeNullWhen(false)] out BlockStack matchingContainer, out bool inBase, out BlockStack actualContainer)
-	{
-		UserDefinedType userDefinedType = default;
-		if (CheckContainer(container, C.UserDefinedProperties.ContainsKey, out matchingContainer)
-			&& C.UserDefinedProperties[matchingContainer].TryGetValue(name, out var value))
-		{
-			property = value;
-			inBase = false;
-			actualContainer = matchingContainer;
-			return true;
-		}
-		else if (CheckContainer(container, x => C.UserDefinedTypes.TryGetValue(SplitType(x), out userDefinedType),
-			out matchingContainer) && PropertyExists(C, userDefinedType.BaseTypes[0], name, @static, out property))
-		{
-			inBase = true;
-			actualContainer = userDefinedType.BaseTypes[0].MainType;
-			return true;
-		}
-		property = null;
-		inBase = false;
-		actualContainer = default;
-		return false;
-	}
-
-	private static bool ProcessProperty(this BuiltInMemberCollections C, NStarType container, ref UserDefinedProperty? property)
-	{
-		Debug.Assert(property is not null);
-		(BlockStack Container, String Type) matchingType = default;
-		if (!CheckContainer(container.MainType, x => C.UserDefinedTypes.ContainsKey(matchingType = SplitType(x)), out _))
-			return true;
-		var restrictions = C.UserDefinedTypes[matchingType].Restrictions;
-		if (restrictions is null || restrictions.Length == 0)
-			return true;
-		var sourceTypes = restrictions.ToList(x => new NStarType(new(new Block(BlockType.Extra, x.Name, 1)), NoBranches));
-		var destinationTypes = container.ExtraTypes
-			.ToList(x => x.Name == "type" && x.Extra is NStarType NStarType ? NStarType : NullType);
-		if (container.ExtraTypes.Length == 1 && container.ExtraTypes[0].Name == "List")
-			destinationTypes.AddRange(container.ExtraTypes[0].Elements.Convert(GetBranchType));
-		destinationTypes.FilterInPlace(x => !x.Equals(NullType));
-		var patterns = GetNStarReplacementPatterns(C, restrictions.ToList(x => x.Name),
-			destinationTypes, sourceTypes)
-			.AddRange(GetNStarReplacementPatterns(C, restrictions.ToList(x => x.Name),
-			sourceTypes, destinationTypes));
-		var returnType = property.Value.NStarType;
-		for (var j = 0; j < patterns.Length; j++)
-		{
-			for (var k = 0; k < sourceTypes.Length; k++)
-				returnType = ReplaceExtraType(returnType, patterns[j]);
-		}
-		property = new(returnType, property.Value.Attributes, property.Value.DefaultValue);
-		return true;
-		static NStarType GetBranchType(TreeBranch x)
-		{
-			if (x.Name == "type" && x.Extra is NStarType NStarType)
-				return NStarType;
-			else if (x.Name == "Hypername" && x.Length == 1 && x[0].Name == "type" && x[0].Extra is NStarType NStarType2)
-				return NStarType2;
-			else
-				return NullType;
-		}
-	}
-
-	public static List<G.KeyValuePair<String, UserDefinedProperty>> GetAllProperties(this BuiltInMemberCollections C,
-		BlockStack container)
-	{
-		List<G.KeyValuePair<String, UserDefinedProperty>> result = [];
-		if (C.UserDefinedTypes.TryGetValue(SplitType(container), out var userDefinedType))
-			result.AddRange(GetAllProperties(C, userDefinedType.BaseTypes[0].MainType));
-		if (C.UserDefinedProperties.TryGetValue(container, out var containerProperties))
-			foreach (var containerProperty in containerProperties)
-				result.Add(containerProperty);
-		return result;
-	}
-
 	public static bool ConstantExists(this BuiltInMemberCollections C, NStarType container, String name,
 		[MaybeNullWhen(false)] out UserDefinedConstant? constant)
 	{
@@ -207,221 +65,64 @@ public static class MemberChecks
 		return true;
 	}
 
-	public static bool UserDefinedConstantExists(this BuiltInMemberCollections C, BlockStack container, String name,
-		[MaybeNullWhen(false)] out UserDefinedConstant? constant, [MaybeNullWhen(false)] out BlockStack matchingContainer,
-		[MaybeNullWhen(false)] out bool inBase)
-	{
-		UserDefinedType userDefinedType = default;
-		if (CheckContainer(container, C.UserDefinedConstants.ContainsKey, out matchingContainer)
-			&& C.UserDefinedConstants[matchingContainer].TryGetValue(name, out var value))
-		{
-			constant = value;
-			inBase = false;
-			return true;
-		}
-		else if (CheckContainer(container, x => C.UserDefinedTypes.TryGetValue(SplitType(x), out userDefinedType),
-			out matchingContainer) && ConstantExists(C, userDefinedType.BaseTypes[0], name, out constant))
-		{
-			inBase = true;
-			return true;
-		}
-		constant = null;
-		inBase = false;
-		return false;
-	}
-
-	public static bool UserDefinedPolymorphTypeExists(this BuiltInMemberCollections C, BlockStack container, String name,
-		[MaybeNullWhen(false)] out BlockStack matchingContainer)
-	{
-		UserDefinedType userDefinedType = default;
-		if (CheckContainer(container, x => C.UserDefinedTypes.TryGetValue(SplitType(x), out userDefinedType),
-			out matchingContainer))
-		{
-			var foundIndex = userDefinedType.Restrictions
-				?.FindIndex(x => x.RestrictionType.MainType.Equals(RecursiveBlockStack) && x.Name == name) ?? -1;
-			if (foundIndex >= 0)
-				return true;
-		}
-		return false;
-	}
-
-	public static bool MethodExists(this BuiltInMemberCollections C, NStarType container, String name)
+	public static bool ConstructorsExist(this BuiltInMemberCollections C, NStarType container, List<NStarType> callParameterTypes,
+		[MaybeNullWhen(false)] out ConstructorOverloads constructors)
 	{
 		var containerType = SplitType(container.MainType);
 		if (!C.TypeExists(containerType, out var netType))
-			return false;
-		if (!netType.TryWrap(x => x.GetMethod(name.ToString()), out var method))
-			method = netType.GetMethods().Find(x => x.Name == name.ToString());
-		if (method is null)
-			return false;
-		return true;
-	}
-
-	public static bool MethodExists(this BuiltInMemberCollections C, NStarType container, String name,
-		List<NStarType> callParameterTypes, List<NStarType> typeParameters,
-		[MaybeNullWhen(false)] out UserDefinedMethodOverloads functions)
-	{
-		if (C.UserDefinedTypes.TryGetValue(SplitType(container.MainType), out _))
 		{
-			functions = default;
+			constructors = [];
 			return false;
-		}
-		if (name == "ToList" && TypeEqualsToPrimitive(container, TupleName, false)
-			&& (container.ExtraTypes.AllEqual() || container.ExtraTypes.Length == 2
-			&& container.ExtraTypes[1].Length == 0 && int.TryParse(container.ExtraTypes[1].Name.AsSpan(), out _))
-			&& container.ExtraTypes[0].Name == "type" && container.ExtraTypes[0].Extra is NStarType TupleItemNStarType)
-		{
-			functions = [new(name, [], GetListType(TupleItemNStarType), FunctionAttributes.None, [], null)];
-			return true;
-		}
-		var netType = TypeMapping(C, container);
-		if (container.ExtraTypes.Length == 0)
-		{
-			if (netType == typeof(Task<>))
-				netType = typeof(Task);
-			else if (netType == typeof(ValueTask<>))
-				netType = typeof(ValueTask);
 		}
 		var callParameterNetTypes = callParameterTypes.ToArray(x => TypeMapping(C, x));
 		var validity = int.MinValue;
-		var methods = netType.GetMethods().Filter(x => x.Name == name).Concat(ExtraTypes.Values
-			.ConvertAndJoin(x => x.IsAbstract && x.IsSealed && x.GetGenericArguments().Length == 0 ? x.GetMethods()
-			.Filter(x => x.Name == name && x.GetParameters().Length != 0 && x.IsDefined(typeof(ExtensionAttribute), true))
-			: [])).FindAllMax(x =>
+		var methods = netType.GetConstructors().FindAllMax(x =>
 		{
-			var currentValidity = GetMethodValidity(name, netType, x, callParameterNetTypes);
+			var currentValidity = GetMethodValidity(null, netType, x, callParameterNetTypes);
 			if (currentValidity > validity)
 				validity = currentValidity;
 			return currentValidity;
 		});
-		functions = [];
+		constructors = [];
 		if (validity < 0)
 			return false;
-		var noArrayFunction = false;
+		var noArrayConstructor = false;
 		foreach (var method in methods)
 		{
-			if (Attribute.IsDefined(method, typeof(ObsoleteAttribute)))
-				continue;
-			var genericArguments = method.GetGenericArguments();
-			var extentOffset = (method.DeclaringType is null
-				|| method.DeclaringType.IsAbstract && method.DeclaringType.IsSealed)
-				&& method.DeclaringType != netType ? 1 : 0;
-			var patterns = genericArguments.Combine(typeParameters.Convert(x => TypeMapping(C, x))).ToList()
-				.AddRange(GetReplacementPatterns(genericArguments,
-				extentOffset == 1 ? [.. callParameterNetTypes.Prepend(netType)] : callParameterNetTypes));
-			var returnNetType = method.ReturnType;
+			var genericArguments = netType.GetGenericArguments();
+			var patterns = GetReplacementPatterns(genericArguments, callParameterNetTypes);
 			var parameters = method.GetParameters();
-			var functionParameterTypes = parameters.ToArray(x => x.ParameterType);
+			var constructorParameterTypes = parameters.ToArray(x => x.ParameterType);
 			for (var i = 0; i < patterns.Length; i++)
 			{
-				returnNetType = ReplaceExtraNetType(returnNetType, patterns[i]);
-				for (var j = 0; j < functionParameterTypes.Length; j++)
-					functionParameterTypes[j] = ReplaceExtraNetType(functionParameterTypes[j], patterns[i]);
+				for (var j = 0; j < constructorParameterTypes.Length; j++)
+					constructorParameterTypes[j] = ReplaceExtraNetType(constructorParameterTypes[j], patterns[i]);
 			}
-			if (extentOffset == 1 && functionParameterTypes[0] != typeof(void)
-				&& !functionParameterTypes[0].IsAssignableFrom(netType))
-				continue;
 			var goodIndex = parameters.FindIndex(x => (x.ParameterType.Name.Contains(nameof(List<>))
 				|| x.ParameterType.Name.Contains(nameof(G.IEnumerable<>)))
 				&& !Attribute.IsDefined(x, typeof(ParamArrayAttribute)));
 			var badIndex = parameters.FindIndex(x => x.ParameterType.IsSZArray
 				&& !Attribute.IsDefined(x, typeof(ParamArrayAttribute)) || x.ParameterType.Name.Contains("Span"));
 			if (goodIndex >= 0 && badIndex < 0)
-				noArrayFunction = true;
-			else if (noArrayFunction && badIndex >= 0)
+				noArrayConstructor = true;
+			else if (noArrayConstructor && badIndex >= 0)
 				continue;
-			functions.Add(new(name, [], TypeMappingBack(returnNetType, netType.GetGenericArguments(), container.ExtraTypes,
-				container.ExtraTypes.ToArray(x => x.Name == "type" && x.Extra is NStarType NStarType
-				? TypeMapping(C, NStarType) : typeof(void))),
-				(method.IsAbstract ? FunctionAttributes.Abstract : 0) | (method.IsStatic ? FunctionAttributes.Static : 0)
-				| (method.ReturnType.FullName is not null
-				&& (method.ReturnType.FullName.StartsWith("System.Threading.Tasks.Task")
-				|| method.ReturnType.FullName.StartsWith("System.Threading.Tasks.ValueTask")) ? FunctionAttributes.Async : 0)
-				| (extentOffset == 1 ? FunctionAttributes.Extent : 0),
-				new(functionParameterTypes.ToList((x, index) => new ExtendedMethodParameter(TypeMappingBack(x,
-				netType.GetGenericArguments(), container.ExtraTypes,
-				container.ExtraTypes.ToArray(x => x.Name == "type" && x.Extra is NStarType NStarType
-				? TypeMapping(C, NStarType) : typeof(void))), parameters[index].Name ?? "x",
+			constructors.Add(new((method.IsAbstract ? ConstructorAttributes.Abstract : 0)
+				| (method.IsStatic ? ConstructorAttributes.Static : 0),
+				new(constructorParameterTypes.ToList((x, index) => new ExtendedMethodParameter(TypeMappingBack(x,
+				netType.GetGenericArguments(), [.. CreateVar(container.ExtraTypes.SkipWhile(x =>
+				x.Name != "type" || x.Extra is not NStarType), out var extraTypes)],
+				extraTypes.ToArray(x => x.Name == "type" && x.Extra is NStarType NStarType
+				? TypeMapping(C, NStarType) : typeof(void))).Wrap(y =>
+				Attribute.IsDefined(parameters[index], typeof(ParamArrayAttribute)) ? GetSubtype(C, y) : y),
+				parameters[index].Name ?? "x",
 				(parameters[index].IsOptional ? ParameterAttributes.Optional : 0)
 				| (parameters[index].ParameterType.IsByRef ? ParameterAttributes.Ref : 0)
 				| (parameters[index].IsOut ? ParameterAttributes.Out : 0)
 				| (Attribute.IsDefined(parameters[index], typeof(ParamArrayAttribute)) ? ParameterAttributes.Params : 0),
-				parameters[index].DefaultValue?.ToString() ?? NullString))), null));
+				parameters[index].DefaultValue?.ToString() ?? NullString))), [], null));
 		}
 		return true;
-	}
-
-	private static int GetMethodValidity(String? name, Type netType, MethodBase method, Type[] callParameterNetTypes)
-	{
-		if (name is not null && method.Name != name.ToString())
-			return int.MinValue;
-		var obsolete = method.GetCustomAttribute<ObsoleteAttribute>(false);
-		if (obsolete is not null && obsolete.IsError)
-			return 0;
-		var extentOffset = (method.DeclaringType is null
-			|| method.DeclaringType.IsAbstract && method.DeclaringType.IsSealed)
-			&& method.DeclaringType != netType ? 1 : 0;
-		if (CreateVar(method.GetParameters(), out var functionParameters).Length < callParameterNetTypes.Length + extentOffset)
-			return 0;
-		if (!functionParameters.Skip(callParameterNetTypes.Length + extentOffset).All(y => y.IsOptional))
-			return 0;
-		if (method.Name == nameof(name.AddRange) && functionParameters.Length == 1 && extentOffset == 0)
-		{
-			if (functionParameters[0].ParameterType.Name != "List`1")
-				return 0;
-			var genericArguments = functionParameters[0].ParameterType.GetGenericArguments();
-			if (genericArguments.Length != 1)
-				return 0;
-			var listType = typeof(List<>).MakeGenericType(genericArguments);
-			if (!functionParameters[0].ParameterType.Equals(listType))
-				return 0;
-			return functionParameters.Length;
-		}
-		var index = (functionParameters,
-				extentOffset == 1 ? [.. callParameterNetTypes.Prepend(netType)] : callParameterNetTypes)
-			.Combine().FindIndex(x => !IsValidParameter(x));
-		return index >= 0 ? index : functionParameters.Length;
-	}
-
-	private static bool IsValidParameter((ParameterInfo, Type) x)
-	{
-		var genericArguments = x.Item2.GetGenericArguments();
-		Type destType;
-		if (x.Item1.ParameterType.IsGenericParameter)
-		{
-			if (genericArguments.Length != 0)
-				destType = genericArguments[0];
-			else if (x.Item2 == typeof(void))
-				return true;
-			else
-				destType = x.Item2;
-		}
-		else if (x.Item1.ParameterType.IsSZArray)
-		{
-			if (genericArguments.Length != 0)
-				destType = genericArguments[0].MakeArrayType();
-			else if (x.Item2 == typeof(void))
-				return true;
-			else
-				destType = x.Item2.MakeArrayType();
-		}
-		else if (x.Item1.ParameterType.ContainsGenericParameters)
-		{
-			if (x.Item2 == typeof(void))
-				return true;
-			else if (genericArguments.Length == 0 || typeof(ITuple).IsAssignableFrom(x.Item2))
-				genericArguments = [x.Item2];
-			if (x.Item1.ParameterType.GetGenericArguments().Length != genericArguments.Length)
-				return false;
-			destType = x.Item1.ParameterType.GetGenericTypeDefinition().MakeGenericType(genericArguments);
-		}
-		else
-			destType = x.Item1.ParameterType;
-		if (x.Item2 == typeof(void))
-			return true;
-		if (destType.IsAssignableFromExt(x.Item2))
-			return true;
-		return false;
 	}
 
 	public static bool ExtendedMethodExists(this BuiltInMemberCollections C, BlockStack container, String name,
@@ -535,60 +236,265 @@ public static class MemberChecks
 		};
 	}
 
-	public static bool UserDefinedFunctionExists(this BuiltInMemberCollections C, BlockStack container, String name)
+	public static List<G.KeyValuePair<String, UserDefinedProperty>> GetAllProperties(this BuiltInMemberCollections C,
+		BlockStack container)
 	{
-		if (CheckContainer(container, C.UserDefinedMethods.ContainsKey, out var matchingContainer)
-			&& C.UserDefinedMethods[matchingContainer].TryGetValue(name, out var method_overloads))
-			return true;
-		else if (C.UserDefinedTypes.TryGetValue(SplitType(container), out var userDefinedType))
+		List<G.KeyValuePair<String, UserDefinedProperty>> result = [];
+		if (C.UserDefinedTypes.TryGetValue(SplitType(container), out var userDefinedType))
+			result.AddRange(GetAllProperties(C, userDefinedType.BaseTypes[0].MainType));
+		if (C.UserDefinedProperties.TryGetValue(container, out var containerProperties))
+			foreach (var containerProperty in containerProperties)
+				if ((containerProperty.Value.Attributes & PropertyAttributes.ExplicitAccess) == 0)
+					result.Add(containerProperty);
+		return result;
+	}
+
+	private static int GetMethodValidity(String? name, Type netType, MethodBase method, Type[] callParameterNetTypes)
+	{
+		if (name is not null && method.Name != name.ToString())
+			return int.MinValue;
+		var obsolete = method.GetCustomAttribute<ObsoleteAttribute>(false);
+		if (obsolete is not null && obsolete.IsError)
+			return 0;
+		var extentOffset = (method.DeclaringType is null
+			|| method.DeclaringType.IsAbstract && method.DeclaringType.IsSealed)
+			&& method.DeclaringType != netType ? 1 : 0;
+		if (CreateVar(method.GetParameters(), out var functionParameters).Length < callParameterNetTypes.Length + extentOffset)
+			return 0;
+		if (!functionParameters.Skip(callParameterNetTypes.Length + extentOffset).All(y => y.IsOptional))
+			return 0;
+		if (method.Name == nameof(name.AddRange) && functionParameters.Length == 1 && extentOffset == 0)
 		{
-			if (MethodExists(C, userDefinedType.BaseTypes[0], name))
-				return true;
-			else if (UserDefinedFunctionExists(C, userDefinedType.BaseTypes[0].MainType, name))
-				return true;
+			if (functionParameters[0].ParameterType.Name != "List`1")
+				return 0;
+			var genericArguments = functionParameters[0].ParameterType.GetGenericArguments();
+			if (genericArguments.Length != 1)
+				return 0;
+			var listType = typeof(List<>).MakeGenericType(genericArguments);
+			if (!functionParameters[0].ParameterType.Equals(listType))
+				return 0;
+			return functionParameters.Length;
 		}
+		var index = (functionParameters,
+				extentOffset == 1 ? [.. callParameterNetTypes.Prepend(netType)] : callParameterNetTypes)
+			.Combine().FindIndex(x => !IsValidParameter(x));
+		return index >= 0 ? index : functionParameters.Length;
+	}
+
+	public static ListHashSet<(String ExtraType, NStarType TypeToInsert)>
+		GetNStarReplacementPatterns(this BuiltInMemberCollections C, List<String> genericArguments,
+		List<NStarType> callParameterTypes, List<NStarType> functionParameterTypes)
+	{
+		var length = Min(callParameterTypes.Length, functionParameterTypes.Length);
+		ListHashSet<(String ExtraType, NStarType TypeToInsert)> result = [];
+		for (var i = 0; i < genericArguments.Length; i++)
+		{
+			var genericArgument = genericArguments[i];
+			for (var j = 0; j < length; j++)
+			{
+				var callParameterType = callParameterTypes[j];
+				var functionParameterType = functionParameterTypes[j];
+				if (TypeIsFullySpecified(C, callParameterType, []))
+					continue;
+				if (callParameterType.MainType.TryPeek(out var block) && block.BlockType == BlockType.Extra
+					&& block.Name == genericArgument)
+				{
+					result.Add((genericArgument, functionParameterType));
+					continue;
+				}
+				result.AddRange(GetNStarReplacementPatterns(C, genericArguments,
+					callParameterType.ExtraTypes.ToList(x => x.Name == "type" && x.Extra is NStarType NStarType
+					? NStarType : NullType),
+					functionParameterType.ExtraTypes.ToList(x => x.Name == "type" && x.Extra is NStarType NStarType
+					? NStarType : NullType)));
+			}
+		}
+		return result;
+	}
+
+	private static bool IsValidParameter((ParameterInfo, Type) x)
+	{
+		var genericArguments = x.Item2.GetGenericArguments();
+		Type destType;
+		if (x.Item1.ParameterType.IsGenericParameter)
+		{
+			if (genericArguments.Length != 0)
+				destType = genericArguments[0];
+			else if (x.Item2 == typeof(void))
+				return true;
+			else
+				destType = x.Item2;
+		}
+		else if (x.Item1.ParameterType.IsSZArray)
+		{
+			if (genericArguments.Length != 0)
+				destType = genericArguments[0].MakeArrayType();
+			else if (x.Item2 == typeof(void))
+				return true;
+			else
+				destType = x.Item2.MakeArrayType();
+		}
+		else if (x.Item1.ParameterType.ContainsGenericParameters)
+		{
+			if (x.Item2 == typeof(void))
+				return true;
+			else if (genericArguments.Length == 0 || typeof(ITuple).IsAssignableFrom(x.Item2))
+				genericArguments = [x.Item2];
+			if (x.Item1.ParameterType.GetGenericArguments().Length != genericArguments.Length)
+				return false;
+			destType = x.Item1.ParameterType.GetGenericTypeDefinition().MakeGenericType(genericArguments);
+		}
+		else
+			destType = x.Item1.ParameterType;
+		if (x.Item2 == typeof(void))
+			return true;
+		if (destType.IsAssignableFromExt(x.Item2))
+			return true;
 		return false;
 	}
 
-	public static bool UserDefinedFunctionExists(this BuiltInMemberCollections C, NStarType container, String name,
-		List<NStarType> parameterTypes, List<NStarType> typeParameters,
-		[MaybeNullWhen(false)] out UserDefinedMethodOverloads functions) =>
-		UserDefinedFunctionExists(C, container, name, parameterTypes, typeParameters, out functions, out _, out _);
-
-	public static bool UserDefinedFunctionExists(this BuiltInMemberCollections C, NStarType container, String name,
-		List<NStarType> callParameterTypes, List<NStarType> typeParameters,
-		[MaybeNullWhen(false)] out UserDefinedMethodOverloads functions,
-		[MaybeNullWhen(false)] out BlockStack matchingContainer, out bool derived)
+	public static bool MethodExists(this BuiltInMemberCollections C, NStarType container, String name)
 	{
-		var mainType = container.MainType;
-		if (!(CheckContainer(mainType, C.UserDefinedMethods.ContainsKey, out matchingContainer)
-			&& C.UserDefinedMethods[matchingContainer].TryGetValue(name, out functions)))
+		var containerType = SplitType(container.MainType);
+		if (!C.TypeExists(containerType, out var netType))
+			return false;
+		if (!netType.TryWrap(x => x.GetMethod(name.ToString()), out var method))
+			method = netType.GetMethods().Find(x => x.Name == name.ToString());
+		if (method is null)
+			return false;
+		return true;
+	}
+
+	public static bool MethodExists(this BuiltInMemberCollections C, NStarType container, String name,
+		List<NStarType> callParameterTypes, List<NStarType> typeParameters,
+		[MaybeNullWhen(false)] out UserDefinedMethodOverloads functions)
+	{
+		if (C.UserDefinedTypes.TryGetValue(SplitType(container.MainType), out _))
 		{
-			if (C.UserDefinedTypes.TryGetValue(SplitType(mainType), out var userDefinedType)
-				|| C.UserDefinedTypes.TryGetValue(SplitType(matchingContainer), out userDefinedType))
-			{
-				if (userDefinedType.BaseTypes[0].Equals(default) || userDefinedType.BaseTypes[0].Equals(NullType))
-				{
-					functions = null;
-					derived = false;
-					return false;
-				}
-				else if (MethodExists(C, userDefinedType.BaseTypes[0], name, callParameterTypes, typeParameters, out functions))
-				{
-					derived = true;
-					return true;
-				}
-				else if (UserDefinedFunctionExists(C, userDefinedType.BaseTypes[0], name, callParameterTypes, typeParameters,
-					out functions, out matchingContainer, out derived))
-					return ProcessUserDefinedMethod(C, container, callParameterTypes, functions);
-			}
-			functions = null;
-			derived = false;
+			functions = default;
 			return false;
 		}
-		functions = [.. functions.Filter(x => (x.Attributes & FunctionAttributes.Wrong) == 0)];
-		derived = false;
-		return ProcessUserDefinedMethod(C, container, callParameterTypes, functions);
+		if (name == "ToList" && TypeEqualsToPrimitive(container, TupleName, false)
+			&& (container.ExtraTypes.AllEqual() || container.ExtraTypes.Length == 2
+			&& container.ExtraTypes[1].Length == 0 && int.TryParse(container.ExtraTypes[1].Name.AsSpan(), out _))
+			&& container.ExtraTypes[0].Name == "type" && container.ExtraTypes[0].Extra is NStarType TupleItemNStarType)
+		{
+			functions = [new(name, [], GetListType(TupleItemNStarType), FunctionAttributes.None, [], null)];
+			return true;
+		}
+		var netType = TypeMapping(C, container);
+		if (container.ExtraTypes.Length == 0)
+		{
+			if (netType == typeof(Task<>))
+				netType = typeof(Task);
+			else if (netType == typeof(ValueTask<>))
+				netType = typeof(ValueTask);
+		}
+		var callParameterNetTypes = callParameterTypes.ToArray(x => TypeMapping(C, x));
+		var validity = int.MinValue;
+		var methods = netType.GetMethods().Filter(x => x.Name == name).Concat(ExtraTypes.Values
+			.ConvertAndJoin(x => x.IsAbstract && x.IsSealed && x.GetGenericArguments().Length == 0 ? x.GetMethods()
+			.Filter(x => x.Name == name && x.GetParameters().Length != 0 && x.IsDefined(typeof(ExtensionAttribute), true))
+			: [])).FindAllMax(x =>
+		{
+			var currentValidity = GetMethodValidity(name, netType, x, callParameterNetTypes);
+			if (currentValidity > validity)
+				validity = currentValidity;
+			return currentValidity;
+		});
+		functions = [];
+		if (validity < 0)
+			return false;
+		var noArrayFunction = false;
+		foreach (var method in methods)
+		{
+			if (Attribute.IsDefined(method, typeof(ObsoleteAttribute)))
+				continue;
+			var genericArguments = method.GetGenericArguments();
+			var extentOffset = (method.DeclaringType is null
+				|| method.DeclaringType.IsAbstract && method.DeclaringType.IsSealed)
+				&& method.DeclaringType != netType ? 1 : 0;
+			var patterns = genericArguments.Combine(typeParameters.Convert(x => TypeMapping(C, x))).ToList()
+				.AddRange(GetReplacementPatterns(genericArguments,
+				extentOffset == 1 ? [.. callParameterNetTypes.Prepend(netType)] : callParameterNetTypes));
+			var returnNetType = method.ReturnType;
+			var parameters = method.GetParameters();
+			var functionParameterTypes = parameters.ToArray(x => x.ParameterType);
+			for (var i = 0; i < patterns.Length; i++)
+			{
+				returnNetType = ReplaceExtraNetType(returnNetType, patterns[i]);
+				for (var j = 0; j < functionParameterTypes.Length; j++)
+					functionParameterTypes[j] = ReplaceExtraNetType(functionParameterTypes[j], patterns[i]);
+			}
+			if (extentOffset == 1 && functionParameterTypes[0] != typeof(void)
+				&& !functionParameterTypes[0].IsAssignableFrom(netType))
+				continue;
+			var goodIndex = parameters.FindIndex(x => (x.ParameterType.Name.Contains(nameof(List<>))
+				|| x.ParameterType.Name.Contains(nameof(G.IEnumerable<>)))
+				&& !Attribute.IsDefined(x, typeof(ParamArrayAttribute)));
+			var badIndex = parameters.FindIndex(x => x.ParameterType.IsSZArray
+				&& !Attribute.IsDefined(x, typeof(ParamArrayAttribute)) || x.ParameterType.Name.Contains("Span"));
+			if (goodIndex >= 0 && badIndex < 0)
+				noArrayFunction = true;
+			else if (noArrayFunction && badIndex >= 0)
+				continue;
+			functions.Add(new(name, [], TypeMappingBack(returnNetType, netType.GetGenericArguments(), container.ExtraTypes,
+				container.ExtraTypes.ToArray(x => x.Name == "type" && x.Extra is NStarType NStarType
+				? TypeMapping(C, NStarType) : typeof(void))),
+				(method.IsAbstract ? FunctionAttributes.Abstract : 0) | (method.IsStatic ? FunctionAttributes.Static : 0)
+				| (method.ReturnType.FullName is not null
+				&& (method.ReturnType.FullName.StartsWith("System.Threading.Tasks.Task")
+				|| method.ReturnType.FullName.StartsWith("System.Threading.Tasks.ValueTask")) ? FunctionAttributes.Async : 0)
+				| (extentOffset == 1 ? FunctionAttributes.Extent : 0),
+				new(functionParameterTypes.ToList((x, index) => new ExtendedMethodParameter(TypeMappingBack(x,
+				netType.GetGenericArguments(), container.ExtraTypes,
+				container.ExtraTypes.ToArray(x => x.Name == "type" && x.Extra is NStarType NStarType
+				? TypeMapping(C, NStarType) : typeof(void))), parameters[index].Name ?? "x",
+				(parameters[index].IsOptional ? ParameterAttributes.Optional : 0)
+				| (parameters[index].ParameterType.IsByRef ? ParameterAttributes.Ref : 0)
+				| (parameters[index].IsOut ? ParameterAttributes.Out : 0)
+				| (Attribute.IsDefined(parameters[index], typeof(ParamArrayAttribute)) ? ParameterAttributes.Params : 0),
+				parameters[index].DefaultValue?.ToString() ?? NullString))), null));
+		}
+		return true;
+	}
+
+	private static bool ProcessProperty(this BuiltInMemberCollections C, NStarType container, ref UserDefinedProperty? property)
+	{
+		Debug.Assert(property is not null);
+		(BlockStack Container, String Type) matchingType = default;
+		if (!CheckContainer(container.MainType, x => C.UserDefinedTypes.ContainsKey(matchingType = SplitType(x)), out _))
+			return true;
+		var restrictions = C.UserDefinedTypes[matchingType].Restrictions;
+		if (restrictions is null || restrictions.Length == 0)
+			return true;
+		var sourceTypes = restrictions.ToList(x => new NStarType(new(new Block(BlockType.Extra, x.Name, 1)), NoBranches));
+		var destinationTypes = container.ExtraTypes
+			.ToList(x => x.Name == "type" && x.Extra is NStarType NStarType ? NStarType : NullType);
+		if (container.ExtraTypes.Length == 1 && container.ExtraTypes[0].Name == "List")
+			destinationTypes.AddRange(container.ExtraTypes[0].Elements.Convert(GetBranchType));
+		destinationTypes.FilterInPlace(x => !x.Equals(NullType));
+		var patterns = GetNStarReplacementPatterns(C, restrictions.ToList(x => x.Name),
+			destinationTypes, sourceTypes)
+			.AddRange(GetNStarReplacementPatterns(C, restrictions.ToList(x => x.Name),
+			sourceTypes, destinationTypes));
+		var returnType = property.Value.NStarType;
+		for (var j = 0; j < patterns.Length; j++)
+		{
+			for (var k = 0; k < sourceTypes.Length; k++)
+				returnType = ReplaceExtraType(returnType, patterns[j]);
+		}
+		property = new(returnType, property.Value.Attributes, property.Value.DefaultValue);
+		return true;
+		static NStarType GetBranchType(TreeBranch x)
+		{
+			if (x.Name == "type" && x.Extra is NStarType NStarType)
+				return NStarType;
+			else if (x.Name == "Hypername" && x.Length == 1 && x[0].Name == "type" && x[0].Extra is NStarType NStarType2)
+				return NStarType2;
+			else
+				return NullType;
+		}
 	}
 
 	private static bool ProcessUserDefinedMethod(this BuiltInMemberCollections C, NStarType container,
@@ -647,109 +553,115 @@ public static class MemberChecks
 		return true;
 	}
 
-	public static bool UserDefinedNonDerivedFunctionExists(this BuiltInMemberCollections C, BlockStack container, String name,
-		[MaybeNullWhen(false)] out UserDefinedMethodOverloads functions,
-		[MaybeNullWhen(false)] out BlockStack matchingContainer)
+	public static bool PropertyExists(this BuiltInMemberCollections C, NStarType container, String name, bool @static,
+		[MaybeNullWhen(false)] out UserDefinedProperty? property)
 	{
-		if (!(CheckContainer(container, C.UserDefinedMethods.ContainsKey, out matchingContainer)
-			&& C.UserDefinedMethods[matchingContainer].TryGetValue(name, out var overloads)))
+		if (C.UserDefinedProperties.TryGetValue(container.MainType, out var containerProperties)
+			&& containerProperties.TryGetValue(name, out var a))
 		{
-			functions = null;
-			return false;
+			property = a;
+			return ProcessProperty(C, container, ref property);
 		}
-		functions = [.. overloads.Filter(x => (x.Attributes & FunctionAttributes.Wrong) == 0)];
-		return true;
-	}
-
-	public static ListHashSet<(String ExtraType, NStarType TypeToInsert)>
-		GetNStarReplacementPatterns(this BuiltInMemberCollections C, List<String> genericArguments,
-		List<NStarType> callParameterTypes, List<NStarType> functionParameterTypes)
-	{
-		var length = Min(callParameterTypes.Length, functionParameterTypes.Length);
-		ListHashSet<(String ExtraType, NStarType TypeToInsert)> result = [];
-		for (var i = 0; i < genericArguments.Length; i++)
-		{
-			var genericArgument = genericArguments[i];
-			for (var j = 0; j < length; j++)
-			{
-				var callParameterType = callParameterTypes[j];
-				var functionParameterType = functionParameterTypes[j];
-				if (TypeIsFullySpecified(C, callParameterType, []))
-					continue;
-				if (callParameterType.MainType.TryPeek(out var block) && block.BlockType == BlockType.Extra
-					&& block.Name == genericArgument)
-				{
-					result.Add((genericArgument, functionParameterType));
-					continue;
-				}
-				result.AddRange(GetNStarReplacementPatterns(C, genericArguments,
-					callParameterType.ExtraTypes.ToList(x => x.Name == "type" && x.Extra is NStarType NStarType
-					? NStarType : NullType),
-					functionParameterType.ExtraTypes.ToList(x => x.Name == "type" && x.Extra is NStarType NStarType
-					? NStarType : NullType)));
-			}
-		}
-		return result;
-	}
-
-	public static bool ConstructorsExist(this BuiltInMemberCollections C, NStarType container, List<NStarType> callParameterTypes,
-		[MaybeNullWhen(false)] out ConstructorOverloads constructors)
-	{
+		else if (C.UserDefinedTypes.TryGetValue(SplitType(container.MainType), out var userDefinedType)
+			&& PropertyExists(C, userDefinedType.BaseTypes[0], name, @static, out property))
+			return ProcessProperty(C, container, ref property);
 		var containerType = SplitType(container.MainType);
 		if (!C.TypeExists(containerType, out var netType))
 		{
-			constructors = [];
+			property = null;
 			return false;
 		}
-		var callParameterNetTypes = callParameterTypes.ToArray(x => TypeMapping(C, x));
-		var validity = int.MinValue;
-		var methods = netType.GetConstructors().FindAllMax(x =>
+		if (!netType.TryWrap(x => x.GetProperty(name.ToString(),
+			(@static ? BindingFlags.Static : BindingFlags.Instance) | BindingFlags.Public), out var netProperty))
+			netProperty = netType.GetProperties((@static ? BindingFlags.Static : BindingFlags.Instance) | BindingFlags.Public)
+				.Find(x => x.Name == name.ToString());
+		if (netProperty is not null)
 		{
-			var currentValidity = GetMethodValidity(null, netType, x, callParameterNetTypes);
-			if (currentValidity > validity)
-				validity = currentValidity;
-			return currentValidity;
-		});
-		constructors = [];
-		if (validity < 0)
+			property = new(TypeMappingBack(netProperty.PropertyType, netType.GetGenericArguments(), container.ExtraTypes,
+				container.ExtraTypes.ToArray(x => x.Name == "type" && x.Extra is NStarType NStarType
+				? TypeMapping(C, NStarType) : typeof(void))),
+				@static ? PropertyAttributes.Static : PropertyAttributes.None, NullString);
+			return true;
+		}
+		if (!netType.TryWrap(x => x.GetField(name.ToString(),
+			(@static ? BindingFlags.Static : BindingFlags.Instance) | BindingFlags.Public), out var netField))
+			netField = netType.GetFields((@static ? BindingFlags.Static : BindingFlags.Instance) | BindingFlags.Public)
+				.Find(x => x.Name == name.ToString());
+		if (netField is not null)
+		{
+			property = new(TypeMappingBack(netField.FieldType, netType.GetGenericArguments(), container.ExtraTypes,
+				container.ExtraTypes.ToArray(x => x.Name == "type" && x.Extra is NStarType NStarType
+				? TypeMapping(C, NStarType) : typeof(void))),
+				@static ? PropertyAttributes.Static : PropertyAttributes.None, NullString);
+			return true;
+		}
+		if (@static)
+		{
+			property = null;
 			return false;
-		var noArrayConstructor = false;
-		foreach (var method in methods)
+		}
+		if (!netType.TryWrap(x => x.GetEvent(name.ToString()), out var netEvent))
+			netEvent = netType.GetEvents().Find(x => x.Name == name.ToString());
+		if (netEvent is not null)
 		{
-			var genericArguments = netType.GetGenericArguments();
-			var patterns = GetReplacementPatterns(genericArguments, callParameterNetTypes);
-			var parameters = method.GetParameters();
-			var constructorParameterTypes = parameters.ToArray(x => x.ParameterType);
-			for (var i = 0; i < patterns.Length; i++)
+			var handlerType = netEvent.EventHandlerType;
+			if (handlerType is not null)
 			{
-				for (var j = 0; j < constructorParameterTypes.Length; j++)
-					constructorParameterTypes[j] = ReplaceExtraNetType(constructorParameterTypes[j], patterns[i]);
+				property = new(TypeMappingBack(handlerType, netType.GetGenericArguments(), container.ExtraTypes,
+				container.ExtraTypes.ToArray(x => x.Name == "type" && x.Extra is NStarType NStarType
+				? TypeMapping(C, NStarType) : typeof(void))),
+					PropertyAttributes.None, NullString);
+				return true;
 			}
-			var goodIndex = parameters.FindIndex(x => (x.ParameterType.Name.Contains(nameof(List<>))
-				|| x.ParameterType.Name.Contains(nameof(G.IEnumerable<>)))
-				&& !Attribute.IsDefined(x, typeof(ParamArrayAttribute)));
-			var badIndex = parameters.FindIndex(x => x.ParameterType.IsSZArray
-				&& !Attribute.IsDefined(x, typeof(ParamArrayAttribute)) || x.ParameterType.Name.Contains("Span"));
-			if (goodIndex >= 0 && badIndex < 0)
-				noArrayConstructor = true;
-			else if (noArrayConstructor && badIndex >= 0)
-				continue;
-			constructors.Add(new((method.IsAbstract ? ConstructorAttributes.Abstract : 0)
-				| (method.IsStatic ? ConstructorAttributes.Static : 0),
-				new(constructorParameterTypes.ToList((x, index) => new ExtendedMethodParameter(TypeMappingBack(x,
-				netType.GetGenericArguments(), [.. CreateVar(container.ExtraTypes.SkipWhile(x =>
-				x.Name != "type" || x.Extra is not NStarType), out var extraTypes)],
-				extraTypes.ToArray(x => x.Name == "type" && x.Extra is NStarType NStarType
-				? TypeMapping(C, NStarType) : typeof(void))).Wrap(y =>
-				Attribute.IsDefined(parameters[index], typeof(ParamArrayAttribute)) ? GetSubtype(C, y) : y),
-				parameters[index].Name ?? "x",
-				(parameters[index].IsOptional ? ParameterAttributes.Optional : 0)
-				| (parameters[index].ParameterType.IsByRef ? ParameterAttributes.Ref : 0)
-				| (parameters[index].IsOut ? ParameterAttributes.Out : 0)
-				| (Attribute.IsDefined(parameters[index], typeof(ParamArrayAttribute)) ? ParameterAttributes.Params : 0),
-				parameters[index].DefaultValue?.ToString() ?? NullString))), [], null));
 		}
+		property = null;
+		return false;
+	}
+
+	public static bool TypeIsFullySpecified(this BuiltInMemberCollections C, NStarType type, BlockStack container)
+	{
+		BlockStack partialContainer;
+		String name;
+		if (type.MainType.Length == 0 || type.MainType.Peek().BlockType == BlockType.Extra
+			&& !(UserDefinedPolymorphTypeExists(C, partialContainer = new(type.MainType.SkipLast(1)),
+			name = type.MainType.Peek().Name, out _) || ConstantExists(C, new(partialContainer, NoBranches), name, out _)
+			|| type.MainType.Length == 1
+			&& UserDefinedConstantExists(C, container, type.MainType.Peek().Name, out _, out _, out _)))
+			return false;
+		if (type.ExtraTypes.Length != 0
+			&& (type.ExtraTypes.AllEqual() || type.ExtraTypes.Length == 2
+			&& type.ExtraTypes[1].Length == 0 && int.TryParse(type.ExtraTypes[1].Name.AsSpan(), out _))
+			&& type.ExtraTypes[0].Name == "type" && type.ExtraTypes[0].Extra is NStarType ItemNStarType
+			&& TypeIsFullySpecified(C, ItemNStarType, container))
+			return true;
+		foreach (var x in type.ExtraTypes)
+			if (x.Name == "type" && x.Extra is NStarType InnerNStarType
+				&& !TypeIsFullySpecified(C, InnerNStarType, container))
+				return false;
 		return true;
+	}
+
+	public static bool UserDefinedConstantExists(this BuiltInMemberCollections C, BlockStack container, String name,
+		[MaybeNullWhen(false)] out UserDefinedConstant? constant, [MaybeNullWhen(false)] out BlockStack matchingContainer,
+		[MaybeNullWhen(false)] out bool derived)
+	{
+		UserDefinedType userDefinedType = default;
+		if (CheckContainer(container, C.UserDefinedConstants.ContainsKey, out matchingContainer)
+			&& C.UserDefinedConstants[matchingContainer].TryGetValue(name, out var value))
+		{
+			constant = value;
+			derived = false;
+			return true;
+		}
+		else if (CheckContainer(container, x => C.UserDefinedTypes.TryGetValue(SplitType(x), out userDefinedType),
+			out matchingContainer) && ConstantExists(C, userDefinedType.BaseTypes[0], name, out constant))
+		{
+			derived = true;
+			return true;
+		}
+		constant = null;
+		derived = false;
+		return false;
 	}
 
 	public static bool UserDefinedConstructorsExist(this BuiltInMemberCollections C, NStarType container, List<NStarType> callParameterTypes,
@@ -811,26 +723,114 @@ public static class MemberChecks
 		return true;
 	}
 
-	public static bool TypeIsFullySpecified(this BuiltInMemberCollections C, NStarType type, BlockStack container)
+	public static bool UserDefinedFunctionExists(this BuiltInMemberCollections C, BlockStack container, String name)
 	{
-		BlockStack partialContainer;
-		String name;
-		if (type.MainType.Length == 0 || type.MainType.Peek().BlockType == BlockType.Extra
-			&& !(UserDefinedPolymorphTypeExists(C, partialContainer = new(type.MainType.SkipLast(1)),
-			name = type.MainType.Peek().Name, out _) || ConstantExists(C, new(partialContainer, NoBranches), name, out _)
-			|| type.MainType.Length == 1
-			&& UserDefinedConstantExists(C, container, type.MainType.Peek().Name, out _, out _, out _)))
-			return false;
-		if (type.ExtraTypes.Length != 0
-			&& (type.ExtraTypes.AllEqual() || type.ExtraTypes.Length == 2
-			&& type.ExtraTypes[1].Length == 0 && int.TryParse(type.ExtraTypes[1].Name.AsSpan(), out _))
-			&& type.ExtraTypes[0].Name == "type" && type.ExtraTypes[0].Extra is NStarType ItemNStarType
-			&& TypeIsFullySpecified(C, ItemNStarType, container))
+		if (CheckContainer(container, C.UserDefinedMethods.ContainsKey, out var matchingContainer)
+			&& C.UserDefinedMethods[matchingContainer].TryGetValue(name, out var method_overloads))
 			return true;
-		foreach (var x in type.ExtraTypes)
-			if (x.Name == "type" && x.Extra is NStarType InnerNStarType
-				&& !TypeIsFullySpecified(C, InnerNStarType, container))
-				return false;
+		else if (C.UserDefinedTypes.TryGetValue(SplitType(container), out var userDefinedType))
+		{
+			if (MethodExists(C, userDefinedType.BaseTypes[0], name))
+				return true;
+			else if (UserDefinedFunctionExists(C, userDefinedType.BaseTypes[0].MainType, name))
+				return true;
+		}
+		return false;
+	}
+
+	public static bool UserDefinedFunctionExists(this BuiltInMemberCollections C, NStarType container, String name,
+		List<NStarType> parameterTypes, List<NStarType> typeParameters,
+		[MaybeNullWhen(false)] out UserDefinedMethodOverloads functions) =>
+		UserDefinedFunctionExists(C, container, name, parameterTypes, typeParameters, out functions, out _, out _);
+
+	public static bool UserDefinedFunctionExists(this BuiltInMemberCollections C, NStarType container, String name,
+		List<NStarType> callParameterTypes, List<NStarType> typeParameters,
+		[MaybeNullWhen(false)] out UserDefinedMethodOverloads functions,
+		[MaybeNullWhen(false)] out BlockStack matchingContainer, out bool derived)
+	{
+		var mainType = container.MainType;
+		if (!(CheckContainer(mainType, C.UserDefinedMethods.ContainsKey, out matchingContainer)
+			&& C.UserDefinedMethods[matchingContainer].TryGetValue(name, out functions)))
+		{
+			if (C.UserDefinedTypes.TryGetValue(SplitType(mainType), out var userDefinedType)
+				|| C.UserDefinedTypes.TryGetValue(SplitType(matchingContainer), out userDefinedType))
+			{
+				if (userDefinedType.BaseTypes[0].Equals(default) || userDefinedType.BaseTypes[0].Equals(NullType))
+				{
+					functions = null;
+					derived = false;
+					return false;
+				}
+				else if (MethodExists(C, userDefinedType.BaseTypes[0], name, callParameterTypes, typeParameters, out functions))
+				{
+					derived = true;
+					return true;
+				}
+				else if (UserDefinedFunctionExists(C, userDefinedType.BaseTypes[0], name, callParameterTypes, typeParameters,
+					out functions, out matchingContainer, out derived))
+					return ProcessUserDefinedMethod(C, container, callParameterTypes, functions);
+			}
+			functions = null;
+			derived = false;
+			return false;
+		}
+		functions = [.. functions.Filter(x => (x.Attributes & FunctionAttributes.Wrong) == 0)];
+		derived = false;
+		return ProcessUserDefinedMethod(C, container, callParameterTypes, functions);
+	}
+
+	public static bool UserDefinedNonDerivedFunctionExists(this BuiltInMemberCollections C, BlockStack container, String name,
+		[MaybeNullWhen(false)] out UserDefinedMethodOverloads functions,
+		[MaybeNullWhen(false)] out BlockStack matchingContainer)
+	{
+		if (!(CheckContainer(container, C.UserDefinedMethods.ContainsKey, out matchingContainer)
+			&& C.UserDefinedMethods[matchingContainer].TryGetValue(name, out var overloads)))
+		{
+			functions = null;
+			return false;
+		}
+		functions = [.. overloads.Filter(x => (x.Attributes & FunctionAttributes.Wrong) == 0)];
 		return true;
+	}
+
+	public static bool UserDefinedPolymorphTypeExists(this BuiltInMemberCollections C, BlockStack container, String name,
+		[MaybeNullWhen(false)] out BlockStack matchingContainer)
+	{
+		UserDefinedType userDefinedType = default;
+		if (CheckContainer(container, x => C.UserDefinedTypes.TryGetValue(SplitType(x), out userDefinedType),
+			out matchingContainer))
+		{
+			var foundIndex = userDefinedType.Restrictions
+				?.FindIndex(x => x.RestrictionType.MainType.Equals(RecursiveBlockStack) && x.Name == name) ?? -1;
+			if (foundIndex >= 0)
+				return true;
+		}
+		return false;
+	}
+
+	public static bool UserDefinedPropertyExists(this BuiltInMemberCollections C, BlockStack container, String name,
+		bool @static, [MaybeNullWhen(false)] out UserDefinedProperty? property,
+		[MaybeNullWhen(false)] out BlockStack matchingContainer, out bool derived, out BlockStack actualContainer)
+	{
+		UserDefinedType userDefinedType = default;
+		if (CheckContainer(container, C.UserDefinedProperties.ContainsKey, out matchingContainer)
+			&& C.UserDefinedProperties[matchingContainer].TryGetValue(name, out var value))
+		{
+			property = value;
+			derived = false;
+			actualContainer = matchingContainer;
+			return true;
+		}
+		else if (CheckContainer(container, x => C.UserDefinedTypes.TryGetValue(SplitType(x), out userDefinedType),
+			out matchingContainer) && PropertyExists(C, userDefinedType.BaseTypes[0], name, @static, out property))
+		{
+			derived = true;
+			actualContainer = userDefinedType.BaseTypes[0].MainType;
+			return true;
+		}
+		property = null;
+		derived = false;
+		actualContainer = default;
+		return false;
 	}
 }

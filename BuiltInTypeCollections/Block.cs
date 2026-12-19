@@ -1,5 +1,5 @@
 ﻿global using NStar.Core;
-global using NStar.Linq;
+global using NStar.ExtLinq;
 global using System;
 global using System.Collections;
 global using System.Collections.Immutable;

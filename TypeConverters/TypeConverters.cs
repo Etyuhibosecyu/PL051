@@ -1,6 +1,6 @@
 ﻿global using NStar.Core;
 global using NStar.Dictionaries;
-global using NStar.Linq;
+global using NStar.ExtLinq;
 global using System;
 global using System.Diagnostics;
 global using System.Reflection;
@@ -507,7 +507,7 @@ public static class TypeConverters
 	}
 
 	public static List<char> RandomVarName() =>
-		RedStarLinq.Fill(32, _ => (char)(random.Next(2) == 1 ? random.Next('A', 'Z' + 1) : random.Next('a', 'z' + 1)));
+		RedStarSoftLinq.Fill(32, _ => (char)(random.Next(2) == 1 ? random.Next('A', 'Z' + 1) : random.Next('a', 'z' + 1)));
 
 	public static Type ReplaceExtraNetType(Type originalType, (Type ExtraType, Type TypeToInsert) pattern)
 	{
@@ -637,7 +637,7 @@ public static class TypeConverters
 		var innerResult = first;
 		if (NStarType.ExtraTypes.Length == 2 && NStarType.ExtraTypes[1].Length == 0
 			&& int.TryParse(NStarType.ExtraTypes[1].Name.AsSpan(), out var tupleLength))
-			return ConstructTupleType(RedStarLinq.FillArray(innerResult, tupleLength).GetSlice());
+			return ConstructTupleType(RedStarSoftLinq.FillArray(innerResult, tupleLength).GetSlice());
 		for (var i = 1; i < NStarType.ExtraTypes.Length; i++)
 		{
 			if (NStarType.ExtraTypes[i].Name == "type" && NStarType.ExtraTypes[i].Extra is NStarType InnerNStarType2)
@@ -647,7 +647,7 @@ public static class TypeConverters
 				innerResult = first;
 				continue;
 			}
-			innerResult = ConstructTupleType(RedStarLinq.FillArray(innerResult,
+			innerResult = ConstructTupleType(RedStarSoftLinq.FillArray(innerResult,
 				int.TryParse(NStarType.ExtraTypes[i].Name.AsSpan(), out var n) ? n : 1).GetSlice());
 		}
 		return ConstructTupleType(tupleComponents.Add(innerResult).GetSlice());
@@ -947,7 +947,7 @@ public static class TypeConverters
 				}
 				if (!SourceLeafType.Equals(DestinationLeafType))
 				{
-					var depthIncreaser = ((String)".").AddRange(nameof(RedStarLinq.ToList)).Add('(').AddRange("x => x");
+					var depthIncreaser = ((String)".").AddRange(nameof(RedStarSoftLinq.ToList)).Add('(').AddRange("x => x");
 					srcExpr.AddRange(depthIncreaser.Repeat(SourceDepth));
 				}
 				if (!SourceLeafType.Equals(DestinationLeafType) && TypeIsPrimitive(SourceLeafType.MainType)
@@ -1182,7 +1182,7 @@ public static class TypeConverters
 				or IntTypeName or "uint" or "long" or "ulong" or nameof(MpuT) or nameof(MpzT) or "double")
 			{
 				var result = ((String)"(").AddRange(destTypeConverter).Add('.').AddRange(nameof(int.TryParse)).Add('(');
-				var varName = RedStarLinq.Fill(32, _ =>
+				var varName = RedStarSoftLinq.Fill(32, _ =>
 					(char)(random.Next(2) == 1 ? random.Next('A', 'Z' + 1) : random.Next('a', 'z' + 1)));
 				result.AddRange(source).AddRange(", out var ").AddRange(varName).AddRange(") ? ").AddRange(varName);
 				return result.AddRange(" : ").AddRange(destTypeBlockName == BoolTypeName ? "false)" : "0)");
