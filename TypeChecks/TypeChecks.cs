@@ -67,6 +67,9 @@ public static class TypeChecks
 			&& a.NStarType.ExtraTypes.Length == 0;
 	}
 
+	public static TreeBranch GetExtraTreeBranch(String name) =>
+		new("type", 0, []) { Extra = new NStarType(new([new(BlockType.Extra, name, 1)]), NoBranches) };
+
 	public static int GetTypeSize(Type type, int depth = 1)
 	{
 		if (depth > 10)
@@ -132,6 +135,115 @@ public static class TypeChecks
 				return true;
 #pragma warning restore S3267
 #pragma warning restore IDE0079 // Удалить ненужное подавление
+		return false;
+	}
+
+	public static bool IsEqualOrDerivedBlockStack(this BuiltInMemberCollections C, BlockStack derived, BlockStack @base)
+	{
+		if (derived.Equals(@base) || @base.Equals(ObjectType))
+			return true;
+		String foundName = default!;
+		if (@base.TryPeek(out var block) && block.BlockType == BlockType.Extra
+			&& CheckContainer(@base, stack => C.TempTypes.TryGetValue(stack, out var containerTempTypes)
+			&& containerTempTypes.Find(x => x.Name == block.Name) is var found && (foundName = found.Name) is not null, out _)
+			&& derived.TryPeek(out block) && block.BlockType == BlockType.Extra
+			&& CheckContainer(derived, stack => C.TempTypes.TryGetValue(stack, out var containerTempTypes)
+			&& containerTempTypes.Any(x => x.Name == block.Name && C.Variables.TryGetValue(stack, out var containerVariables)
+			&& containerVariables.TryGetValue(x.Name, out var variable) && variable.Type is var VariableNStarType
+			&& VariableNStarType.Equals(RecursiveBlockStack) && VariableNStarType.ExtraTypes.Length == 1
+			&& VariableNStarType.ExtraTypes[0].Name == "type"
+			&& VariableNStarType.ExtraTypes[0].Extra is NStarType BaseNStarType
+			&& BaseNStarType.Equals(@base)), out _))
+			return true;
+		if (IsEqualOrDerivedNetBlockStack(C, derived, @base))
+			return true;
+		if (!C.UserDefinedTypes.TryGetValue(SplitType(derived), out var userDefinedType))
+			return false;
+#pragma warning disable IDE0079 // Удалить ненужное подавление
+#pragma warning disable S3267
+		foreach (var type in userDefinedType.BaseTypes)
+			if (IsEqualOrDerivedBlockStack(C, type.MainType, @base))
+				return true;
+#pragma warning restore S3267
+#pragma warning restore IDE0079 // Удалить ненужное подавление
+		return false;
+	}
+
+	private static bool IsEqualOrDerivedNetBlockStack(this BuiltInMemberCollections C,
+		BlockStack sourceType, BlockStack destinationType)
+	{
+		if (sourceType.TryPeek(out var sourceBlock))
+		{
+			if (!(PrimitiveTypes.TryGetValue(sourceBlock.Name, out var sourceNetType)
+				|| ExtraTypes.TryGetValue((new BlockStack(sourceType.SkipLast(1)).ToString(),
+				sourceBlock.Name), out sourceNetType)
+				|| IOTypes.TryGetValue((new BlockStack(sourceType.SkipLast(1)).ToString(),
+				sourceBlock.Name), out sourceNetType)
+				|| ImportedTypes.TryGetValue((new BlockStack(sourceType.SkipLast(1)).ToString(),
+				sourceBlock.Name), out sourceNetType)))
+				return false;
+			if (sourceNetType == typeof(void))
+				return false;
+			if (sourceNetType.GetGenericArguments().Length != 0)
+				return false;
+			if (!destinationType.TryPeek(out var destinationBlock))
+				return false;
+			if (!(PrimitiveTypes.TryGetValue(destinationBlock.Name, out var destinationNetType)
+				|| ExtraTypes.TryGetValue((new BlockStack(destinationType.SkipLast(1)).ToString(),
+				destinationBlock.Name), out destinationNetType)
+				|| IOTypes.TryGetValue((new BlockStack(destinationType.SkipLast(1)).ToString(),
+				destinationBlock.Name), out destinationNetType)
+				|| ImportedTypes.TryGetValue((new BlockStack(destinationType.SkipLast(1)).ToString(),
+				destinationBlock.Name), out destinationNetType)))
+				return false;
+			if (destinationNetType.GetGenericArguments().Length == 0
+				&& destinationNetType.IsAssignableFrom(sourceNetType))
+				return true;
+			if (destinationNetType.GetGenericArguments().Length == 1
+				&& destinationNetType.GetGenericArguments()[0].Name is "T" or "TSelf"
+				&& destinationNetType.TryWrap(x => x.MakeGenericType(sourceNetType), out var genericType)
+				&& genericType.IsAssignableFrom(sourceNetType))
+				return true;
+			return false;
+		}
+		foreach (var x in C.ExplicitlyConnectedNamespaces)
+		{
+			if (!(ExtraTypes.TryGetValue((x,
+				sourceType.TryPeek(out sourceBlock) ? sourceBlock.Name : ""), out var sourceNetType)
+				|| IOTypes.TryGetValue((x,
+				sourceType.TryPeek(out sourceBlock) ? sourceBlock.Name : ""), out sourceNetType)
+				|| ImportedTypes.TryGetValue((x,
+				sourceType.TryPeek(out sourceBlock) ? sourceBlock.Name : ""), out sourceNetType)))
+				continue;
+			if (sourceNetType.GetGenericArguments().Length != 0)
+				continue;
+			if (!(ExtraTypes.TryGetValue((new BlockStack(destinationType.SkipLast(1)).ToString(),
+				sourceType.TryPeek(out var destinationBlock) ? destinationBlock.Name : ""), out var destinationNetType)
+				|| IOTypes.TryGetValue((new BlockStack(destinationType.SkipLast(1)).ToString(),
+				sourceType.TryPeek(out destinationBlock) ? destinationBlock.Name : ""), out destinationNetType)
+				|| ImportedTypes.TryGetValue((new BlockStack(destinationType.SkipLast(1)).ToString(),
+				sourceType.TryPeek(out destinationBlock) ? destinationBlock.Name : ""), out destinationNetType)))
+				continue;
+			if (destinationNetType.GetGenericArguments().Length == 0
+				&& destinationNetType.IsAssignableFrom(sourceNetType))
+				return true;
+			if (destinationNetType.GetGenericArguments()[0].Name is "T" or "TSelf"
+				&& destinationNetType.TryWrap(x => x.MakeGenericType(sourceNetType), out var genericType)
+				&& genericType.IsAssignableFrom(sourceNetType))
+				return true;
+		}
+		if (!destinationType.TryPeek(out var destinationBlock2))
+			return false;
+		if (!(PrimitiveTypes.TryGetValue(destinationBlock2.Name, out var destinationNetType2)
+			|| ExtraTypes.TryGetValue((new BlockStack(destinationType.SkipLast(1)).ToString(),
+			destinationBlock2.Name), out destinationNetType2)
+			|| IOTypes.TryGetValue((new BlockStack(destinationType.SkipLast(1)).ToString(),
+			destinationBlock2.Name), out destinationNetType2)
+			|| ImportedTypes.TryGetValue((new BlockStack(destinationType.SkipLast(1)).ToString(),
+			destinationBlock2.Name), out destinationNetType2)))
+			return false;
+		if (destinationNetType2.GetGenericArguments().Length != 1)
+			return false;
 		return false;
 	}
 

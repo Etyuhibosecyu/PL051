@@ -565,6 +565,7 @@ public class LexemStream
 		String name;
 		BlockStack container = new(nestedBlocksChain);
 		GetBlockStart();
+		var blockStart = prevPos;
 		attributes = (FunctionAttributes)GetAccessMethod((int)attributes);
 		if (IsPrevPosLexemKeyword("const"))
 		{
@@ -598,7 +599,6 @@ public class LexemStream
 			}
 			attributes |= (FunctionAttributes)AddAttribute("multiconst", FunctionAttributes.Multiconst);
 		}
-		var blockStart = prevPos;
 		if (IsPrevPosLexemKeyword(NullString))
 			registeredTypes.Add((container, "", prevPos, ++prevPos));
 		else if (lexems[prevPos].Type == LexemType.Identifier && lexems[prevPos].String == nameof(FunctionAttributes.IO))

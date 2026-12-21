@@ -245,7 +245,7 @@ return a
 ", "3", "Ошибок нет")]
 	[DataRow(@"var a = 3 ?> 2 : ""A""
 return a
-", NullString, @"Error 4015 in line 1 at position 15: there is no implicit conversion between the types ""byte"" and ""string""
+", NullString, @"Error 4015 in line 1 at position 15: there is no implicit conversion from the type ""byte"" to ""string""
 ")]
 	[DataRow(@"real Function F(real x, real y)
 {
@@ -836,7 +836,7 @@ return s + ""5"" switch
 	_ if false => 3.14159,
 	_ => -42,
 }
-", NullString, @"Error 4015 in line 4 at position 6: there is no implicit conversion between the types ""byte"" and ""string""
+", NullString, @"Error 4015 in line 4 at position 6: there is no implicit conversion from the type ""byte"" to ""string""
 ")]
 	[DataRow(@"return 5 switch
 {
@@ -4134,7 +4134,7 @@ Error 4001 in line 15 at position 23: the identifier ""myCat"" is not defined in
 {
 	abstract string Function Go();
 }
-", NullString, @"Error 400A in line 3 at position 10: the abstract members can be located only inside the abstract classes
+", NullString, @"Error 400A in line 3 at position 1: the abstract members can be located only inside the abstract classes
 ")]
 	[DataRow(@"Class Person
 {
@@ -8195,6 +8195,346 @@ Class C : A
 				" but it also has the significant differences such as the access modifier or the type," +
 				" so it cannot override that base property and creates a new one;" +
 				" if this is intentional, add the \"new\" keyword, otherwise fix the differences\r\n")]
+	[DataRow(@"var base = 5
+return base
+", "5", "Ошибок нет")]
+	[DataRow(@"Class A
+{
+	real base { get, set } = 3.14159
+}
+Class B : A
+{
+	real Function F() => base
+}
+return new B().F()
+", "3.14159", "Ошибок нет")]
+	[DataRow(@"Class A
+{
+	real base { get, set } = 3.14159
+}
+Class B : A
+{
+	string Function F() => base.ToString()
+}
+return new B().F()
+", "\"3.14159\"", "Ошибок нет")]
+	[DataRow(@"Class A
+{
+	int backing
+	int Function F(int x)
+	{
+		return x * 2
+	}
+	int P { get => backing, set => backing = value }
+}
+Class B : A
+{
+	int Function F(int x)
+	{
+		return base.F(x) + 1
+	}
+	int P
+	{
+		get => base.P * 2,
+		set => base.P = value
+	}
+}
+B b = new()
+b.P = 5
+return (b.P, b.F(4))
+", "(10, 9)", "Ошибок нет")]
+	[DataRow(@"Class A
+{
+	int backing
+	int Function F(int x)
+	{
+		return x * 2
+	}
+	int P { get => backing, set => backing = value }
+}
+
+Class B : A
+{
+	int Function F(int x)
+	{
+		return base.F(x) + 1
+	}
+	int P
+	{
+		get => base.P * 2,
+		set => base.P = value
+	}
+}
+Class C : B
+{
+	int Function F(int x)
+	{
+		return base.F(x) * 10
+	}
+}
+C c = new()
+return c.F(1)
+", "30", "Ошибок нет")]
+	[DataRow(@"Class A
+{
+	int backing
+	int Function F(int x)
+	{
+		return x * 2
+	}
+	int P { get => backing, set => backing = value }
+}
+Class B2 : A
+{
+	int Function Try()
+	{
+		return base.F(3)
+	}
+}
+return new B2().Try()
+", "6", "Ошибок нет")]
+	[DataRow(@"Class A
+{
+	int backing
+	int Function F(int x)
+	{
+		return x * 2
+	}
+	int P { get => backing, set => backing = value }
+}
+Class BH : A
+{
+	new int Function F(int x)
+	{
+		return base.F(x) + 100
+	}
+}
+return new BH().F(8)
+", "116", "Ошибок нет")]
+	[DataRow(@"Class A
+{
+	int backing
+	int Function F(int x)
+	{
+		return x * 2
+	}
+	int P { get => backing, set => backing = value }
+}
+Class S : A
+{
+	sealed int Function F(int x) => x
+}
+Class T : S
+{
+	int Function Probe()
+	{
+		return base.F(2)
+	}
+}
+return new T().Probe()
+", "2", "Ошибок нет")]
+	[DataRow(@"Class A
+{
+	protected real backing
+}
+Class D : A
+{
+	IO int Function Probe()
+	{
+		base.backing = 1
+		return 0
+	}
+}
+D d = new()
+return d.Probe()
+", "0", "Ошибок нет")]
+	[DataRow(@"Class A
+{
+	protected real backing
+	protected IO int Function Probe()
+	{
+		backing = 1
+		return 0
+	}
+}
+Class D : A
+{
+	IO int Function Probe2() => base.Probe()
+}
+D d = new()
+return d.Probe2()
+", "0", "Ошибок нет")]
+	[DataRow(@"Class A
+{
+	int P { get, set } = 8
+}
+Class AutoOvr : A
+{
+	int P { get, set } = 8
+	IO int Function Probe()
+	{
+		base.P = 3
+		return base.P
+	}
+}
+AutoOvr av = new()
+return (av.Probe(), av.P)
+", "(3, 8)", "Ошибок нет")]
+	[DataRow(@"Class A
+{
+	int P { get, set } = 8
+}
+Class AutoOvr : A
+{
+	int P { get, set } = 8
+	IO int Function Probe()
+	{
+		IO null Function Local() => base.P = 3
+		Local()
+		return base.P
+	}
+}
+AutoOvr av = new()
+return (av.Probe(), av.P)
+", "(3, 8)", "Ошибок нет")]
+	[DataRow(@"Class A
+{
+	int P { get, set } = 8
+}
+Class AutoOvr : A
+{
+	int P { get, set } = 8
+	IO() int Function Probe()
+	{
+		return Chain(1, 4).ToList(x => base.P = 3)
+	}
+}
+AutoOvr av = new()
+return (av.Probe(), av.P)
+", "((3, 3, 3, 3), 8)", "Ошибок нет")]
+	[DataRow(@"Class A
+{
+	real backing
+	int Function F(int x)
+	{
+		return x * 2
+	}
+	int P { get => backing, set => backing = value }
+}
+Class B : A
+{
+	int Function F(int x)
+	{
+		return base.F(x) + 1
+	}
+	int P
+	{
+		get => base.P * 2,
+		set => base.P = value
+	}
+}
+B b = new()
+b.P = 5
+return (b.P, b.F(4))
+", NullString, @"Error 4015 in line 8 at position 16: there is no implicit conversion from the type ""real"" to ""int""
+")]
+	[DataRow(@"Class A
+{
+	protected real backing
+}
+Class D : A
+{
+	IO int Function Probe()
+	{
+		base.backing = 1
+		return 0
+	}
+}
+D d = new()
+return d.backing
+", NullString, @"Error 4030 in line 14 at position 9: the property ""D.backing"" is inaccessible from here
+")]
+	[DataRow(@"Class A
+{
+	protected real backing
+}
+Class D : A
+{
+	protected IO int Function Probe()
+	{
+		base.backing = 1
+		return 0
+	}
+}
+D d = new()
+return d.Probe()
+", NullString, @"Error 4021 in line 14 at position 9: the function ""D.Probe"" is linked with object instance so it cannot be used in delegate
+Error 4046 in line 14 at position 14: this expression is not a function or a delegate, cannot call it
+")]
+	[DataRow(@"Class Solo
+{
+	int Function M()
+	{
+		return base.M()
+	}
+}
+", NullString, @"Error 401D in line 5 at position 9: the identifier ""base"" is not defined in this location; if you meant using the base class members, they do not exist here
+")]
+	[DataRow(@"Class A
+{
+	int Function F(int x) => x
+}
+Class C : A
+{
+	static int PBad { get => base.F(1), set => base.F(1) }
+	int Function Bad()
+	{
+		return base.Nope()
+	}
+	static int Function SBad()
+	{
+		return base.F(1)
+	}
+}
+", NullString, @"Error 401F in line 7 at position 26: the identifier ""base"" is not defined in this location; if you meant using the base class members, they do not exist in the static context
+Error 401F in line 7 at position 44: the identifier ""base"" is not defined in this location; if you meant using the base class members, they do not exist in the static context
+Error 4033 in line 10 at position 14: the type ""A"" does not contain member ""Nope""
+Error 401F in line 14 at position 9: the identifier ""base"" is not defined in this location; if you meant using the base class members, they do not exist in the static context
+")]
+	[DataRow(@"Class Base
+{
+	private int Hidden { get => 1 }
+}
+Class Child : Base
+{
+	int Function Probe()
+	{
+		return base.Hidden
+	}
+}
+", NullString, @"Error 4030 in line 9 at position 14: the property ""Base.Hidden"" is inaccessible from here
+")]
+	[DataRow(@"Interface I
+{
+	int Function Bad()
+	{
+		return base.Bad()
+	}
+}
+", NullString, @"Error 401D in line 5 at position 9: the identifier ""base"" is not defined in this location; if you meant using the base class members, they do not exist here
+")]
+	[DataRow(@"Class A
+{
+	int Function F(int x) => x
+}
+Class X : A
+{
+	int Function Try()
+	{
+		return base.base.F(1)
+	}
+}", NullString, @"Error 4033 in line 9 at position 14: the type ""A"" does not contain member ""base""
+")]
 	[DataRow(@"Interface IMyInterface
 {
 	real Value { get }

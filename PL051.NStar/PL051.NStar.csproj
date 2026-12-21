@@ -19,7 +19,7 @@
 			<CopyToOutputDirectory>Never</CopyToOutputDirectory>
 		</None>
 		<PackageReference Include="AvaloniaEdit.TextMate" Version="12.0.0" />
-		<PackageReference Include="MessageBox.Avalonia" Version="12.0.0" />
+		<PackageReference Include="MessageBox.Avalonia" Version="12.1.0" />
 		<ProjectReference Include="..\AvaloniaEdit\AvaloniaEdit.csproj" />
 		<ProjectReference Include="..\SemanticTree\SemanticTree.csproj" />
 		<Compile Update="Resources.Designer.cs">

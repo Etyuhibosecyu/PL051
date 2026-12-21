@@ -95,8 +95,8 @@ public readonly record struct NStarType(BlockStack MainType, BranchCollection Ex
 		TaskBlockStack, ValueTaskBlockStack, EmptyTaskBlockStack, ValueEmptyTaskBlockStack
 	];
 
-	public NStarType Copy() => new(new(MainType), new(ExtraTypes.Convert(x =>
-		new TreeBranch(x.Name.Copy(), x.Pos, x.Container)
+	public NStarType Copy() =>
+		new(new(MainType), new(ExtraTypes.Convert(x => new TreeBranch(x.Name.Copy(), x.Pos, x.Container)
 		{
 			Elements = x.Elements.Copy(),
 			Extra = x.Extra is NStarType NStarType ? NStarType.Copy() : x
@@ -195,7 +195,7 @@ public readonly record struct NStarType(BlockStack MainType, BranchCollection Ex
 	{
 		if (TypeEqualsToPrimitive(this, "list", false))
 		{
-			string left = "list(", right = ") " + ExtraTypes[^1].ToShortString(), dimensions;
+			string left = "list(", right = ") " + ExtraTypes[^1].ToShortString();
 			if (ExtraTypes.Length != 2)
 				return left + right;
 			else if (!int.TryParse(ExtraTypes[0].Name.AsSpan(), out var n))

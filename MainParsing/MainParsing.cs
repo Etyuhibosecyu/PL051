@@ -115,7 +115,7 @@ public partial class MainParsing : LexemStream
 	};
 	private static readonly ImmutableArray<string> BasicExprKeywords = ["true", False, "this", NullString];
 	private static readonly ImmutableArray<string> BasicExprKeywordsAndOperators = ["_",
-		"true", False, "this", "base", NullString, "Infty", "Uncty", "Pi", "E", "List"];
+		"true", False, "this", NullString, "Infty", "Uncty", "Pi", "E", "List"];
 	private static readonly ImmutableArray<string> BasicExprOperators = ["Infty", "-Infty", "Uncty", "Pi", "E"];
 	private static readonly ImmutableArray<string> MultiCharUnaryOperators = ["^", "sin", "cos", "tan", "asin", "acos", "atan"];
 	private static readonly String OpeningRound = "(";
@@ -761,8 +761,8 @@ public partial class MainParsing : LexemStream
 			return _SuccessStack[_Stackpos] = false;
 		if (registeredTypesPos < registeredTypes.Length && blocksToJump[blocksToJumpPos].Start >= pos
 			&& blocksToJump[blocksToJumpPos].End <= end)
-			return IncreaseStack(nameof(Type), currentTask: nameof(Function2), pos_: blocksToJump[blocksToJumpPos].Start,
-				applyCurrentTask: true, start_: blocksToJump[blocksToJumpPos].Start,
+			return IncreaseStack(nameof(Type), currentTask: nameof(Function2), pos_: registeredTypes[registeredTypesPos].Start,
+				applyCurrentTask: true, start_: registeredTypes[registeredTypesPos].Start,
 				end_: blocksToJump[blocksToJumpPos].End, currentExtra: new NStarType(new BlockStack(), NoBranches),
 				rtp: registeredTypesPos + 1);
 		else
@@ -1259,10 +1259,10 @@ public partial class MainParsing : LexemStream
 		{
 			foreach (var propertyName in propertiesOrder)
 			{
-				if (!properties.TryGetValue(propertyName, out var property))
+				if (!properties.TryGetValue(propertyName, out var property)
+					|| (property.Attributes & PropertyAttributes.ExplicitAccess) != 0)
 					continue;
-				parameters.Add(new(property.NStarType,
-					propertyName, ParameterAttributes.Optional, NullString));
+				parameters.Add(new(property.NStarType, propertyName, ParameterAttributes.Optional, NullString));
 			}
 		}
 		if (!containerConstructors.Exists(x => x.Parameters.Length == parameters.Length

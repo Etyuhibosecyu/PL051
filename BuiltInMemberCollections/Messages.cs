@@ -156,8 +156,7 @@ public static class Messages
 			0x4014 => parameters[0] ?? $"cannot convert from the type \"{parameters[1]}\" to the type \"{parameters[2]}\""
 				+ $" during {parameters[3]}" + (TypeEqualsToPrimitive(parameters[2], StringTypeName)
 				? " - use an addition of zero-length string for this" : ""),
-			0x4015 => $"there is no implicit conversion between the types \"{parameters[0]}\" and \""
-				+ parameters[1] + "\"",
+			0x4015 => $"there is no implicit conversion from the type \"{parameters[0]}\" to \"" + parameters[1] + "\"",
 			0x4016 => "incorrect index in the list or the tuple; only the positive indexes are supported",
 			0x4017 => $"the type \"{parameters[0]}\" cannot be created via the constructor",
 			0x4018 => $"the abstract type \"{parameters[0]}\" can be created via the constructor"
@@ -167,6 +166,14 @@ public static class Messages
 				+ " (such as the file) for the larger tuples (all the items have been set to null)",
 			0x401B => parameters[0] ? $"cannot find the loop with the label {parameters[1]}"
 				: $"the label {parameters[1]} is already defined in this location",
+			0x401C => $"the identifier \"base\" is not defined in this location; if you meant using the base class members,"
+				+ " you must explicitly place a member or a call after \"base\"",
+			0x401D => $"the identifier \"base\" is not defined in this location; if you meant using the base class members,"
+				+ " they do not exist here",
+			0x401E => $"the identifier \"base\" is not defined in this location; if you meant using the base class members,"
+				+ " they do not exist here (\"base\" means only the base class, not interface)",
+			0x401F => $"the identifier \"base\" is not defined in this location; if you meant using the base class members,"
+				+ " they do not exist in the static context",
 			0x4020 => $"the function \"{parameters[0]}\" cannot be used in the delegate",
 			0x4021 => $"the function \"{parameters[0]}\" is linked with object instance so it cannot be used in delegate",
 			0x4022 => $"the function \"{parameters[0]}\" must have " + (parameters[1] == parameters[2]
