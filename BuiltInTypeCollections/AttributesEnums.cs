@@ -35,6 +35,7 @@ public enum PropertyAttributes
 	Sealed = 1 << 11,
 	New = Abstract | Sealed,
 	ExplicitAccess = 1 << 12,
+	Signature = Static | Private | Protected | Internal | Const | NoSet | SetOnce | PrivateSet | ProtectedSet | Required,
 }
 
 [Flags]
@@ -63,6 +64,7 @@ public enum FunctionAttributes
 	Async = 256,
 	IO = 512,
 	Extent = 1024,
+	Signature = Static | Private | Protected | Internal | Const | Multiconst,
 	Wrong = -2147483648,
 }
 

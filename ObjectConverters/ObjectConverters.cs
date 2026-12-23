@@ -68,6 +68,9 @@ public static class ObjectConverters
 			LongRealTypeName => data is not LongReal lr ? 0 : lr,
 			LongDecimalTypeName => data is not LongDecimal lm ? 0 : lm,
 			ComplexTypeName => data is not Complex c ? 0 : c,
+			DeccomplexTypeName => data is not Deccomplex c ? 0 : c,
+			LongComplexTypeName => data is not LongComplex c ? 0 : c,
+			LongDeccomplexTypeName => (dynamic)(data is not LongDeccomplex c ? 0 : c),
 			_ => 0,
 		};
 	}
@@ -198,7 +201,7 @@ public static class ObjectConverters
 			else
 				return (addCasting ? "(" + nameof(LongDecimal) + ")" : "") + "(" + lm.ToString("E28") + ")";
 			case ComplexTypeName when data is Complex c:
-			return (addCasting ? "new Complex(" : "") + c.Real switch
+			return (addCasting ? "new " + nameof(Complex) + '(' : "") + c.Real switch
 			{
 				double.PositiveInfinity => addCasting ? "double.PositiveInfinity" : "Infty",
 				double.NegativeInfinity => addCasting ? "double.NegativeInfinity" : "-Infty",
@@ -213,6 +216,105 @@ public static class ObjectConverters
 				double.NegativeZero => "0",
 				_ => c.Imaginary.ToString()
 			} + (addCasting ? ")" : "i");
+			case DeccomplexTypeName when data is Deccomplex c:
+			return (addCasting ? "new " + nameof(Deccomplex) + '(' : "") + c.Real.ToString()
+				+ (addCasting ? "m, " : c.Imaginary >= 0 ? "+" : "") + c.Imaginary.ToString() + (addCasting ? "m)" : "i");
+			case LongComplexTypeName when data is LongComplex c:
+			String result = addCasting ? "new " + nameof(LongComplex) + '(' : "";
+			if (c.Real.IsPositiveInfinity())
+				result.AddRange(addCasting ? nameof(LongReal) + "." + nameof(LongReal.PositiveInfinity) : "Infty");
+			else if (c.Real.IsNegativeInfinity())
+				result.AddRange(addCasting ? nameof(LongReal) + "." + nameof(LongReal.NegativeInfinity) : "-Infty");
+			else if (c.Real.IsNaN())
+				result.AddRange(addCasting ? nameof(LongReal) + "." + nameof(LongReal.NaN) : "Uncty");
+			else if (addCasting)
+			{
+				var @short = c.Real == (double)c.Real;
+				if (!@short)
+					result.AddRange(nameof(LongReal)).Add('.').AddRange(nameof(LongReal.Parse)).AddRange("(\"");
+				result.AddRange(c.Real.ToString() ?? "0");
+				if (@short)
+					result.Add('d');
+				else
+					result.AddRange("\")");
+			}
+			else
+				result.AddRange(c.Real.ToString() ?? "0");
+			if (addCasting)
+				result.AddRange(", ");
+			else if (c.Imaginary.IsNaN() || c.Imaginary >= LongReal.Zero)
+				result.AddRange("+");
+			else
+				result.AddRange("");
+			if (c.Imaginary.IsPositiveInfinity())
+				result.AddRange(addCasting ? nameof(LongReal) + "." + nameof(LongReal.PositiveInfinity) : "Infty");
+			else if (c.Imaginary.IsNegativeInfinity())
+				result.AddRange(addCasting ? nameof(LongReal) + "." + nameof(LongReal.NegativeInfinity) : "-Infty");
+			else if (c.Imaginary.IsNaN())
+				result.AddRange(addCasting ? nameof(LongReal) + "." + nameof(LongReal.NaN) : "Uncty");
+			else if (addCasting)
+			{
+				var @short = c.Imaginary == (double)c.Imaginary;
+				if (!@short)
+					result.AddRange(nameof(LongReal)).Add('.').AddRange(nameof(LongReal.Parse)).AddRange("(\"");
+				result.AddRange(c.Imaginary.ToString() ?? "0");
+				if (@short)
+					result.Add('d');
+				else
+					result.AddRange("\")");
+			}
+			else
+				result.AddRange(c.Imaginary.ToString() ?? "0");
+			result.AddRange(addCasting ? ")" : "i");
+			return result;
+			case LongDeccomplexTypeName when data is LongDeccomplex c:
+			result = addCasting ? "new " + nameof(LongDeccomplex) + '(' : "";
+			if (c.Real.IsPositiveInfinity())
+				result.AddRange(addCasting ? nameof(LongDecimal) + "." + nameof(LongDecimal.PositiveInfinity) : "Infty");
+			else if (c.Real.IsNegativeInfinity())
+				result.AddRange(addCasting ? nameof(LongDecimal) + "." + nameof(LongDecimal.NegativeInfinity) : "-Infty");
+			else if (c.Real.IsNaN())
+				result.AddRange(addCasting ? nameof(LongDecimal) + "." + nameof(LongDecimal.NaN) : "Uncty");
+			else if (addCasting)
+			{
+				var @short = c.Real >= RedStarMath.Math.DecimalMin && c.Real <= RedStarMath.Math.DecimalMax;
+				if (!@short)
+					result.AddRange(nameof(LongDecimal)).Add('.').AddRange(nameof(LongDecimal.Parse)).AddRange("(\"");
+				result.AddRange(c.Real.ToString() ?? "0");
+				if (@short)
+					result.Add('m');
+				else
+					result.AddRange("\")");
+			}
+			else
+				result.AddRange(c.Real.ToString() ?? "0");
+			if (addCasting)
+				result.AddRange(", ");
+			else if (c.Imaginary.IsNaN() || c.Imaginary >= LongDecimal.Zero)
+				result.AddRange("+");
+			else
+				result.AddRange("");
+			if (c.Imaginary.IsPositiveInfinity())
+				result.AddRange(addCasting ? nameof(LongDecimal) + "." + nameof(LongDecimal.PositiveInfinity) : "Infty");
+			else if (c.Imaginary.IsNegativeInfinity())
+				result.AddRange(addCasting ? nameof(LongDecimal) + "." + nameof(LongDecimal.NegativeInfinity) : "-Infty");
+			else if (c.Imaginary.IsNaN())
+				result.AddRange(addCasting ? nameof(LongDecimal) + "." + nameof(LongDecimal.NaN) : "Uncty");
+			else if (addCasting)
+			{
+				var @short = c.Imaginary >= RedStarMath.Math.DecimalMin && c.Imaginary <= RedStarMath.Math.DecimalMax;
+				if (!@short)
+					result.AddRange(nameof(LongDecimal)).Add('.').AddRange(nameof(LongDecimal.Parse)).AddRange("(\"");
+				result.AddRange(c.Imaginary.ToString() ?? "0");
+				if (@short)
+					result.Add('m');
+				else
+					result.AddRange("\")");
+			}
+			else
+				result.AddRange(c.Imaginary.ToString() ?? "0");
+			result.AddRange(addCasting ? ")" : "i");
+			return result;
 			case RecursiveTypeName:
 			return data is null ? "" : data is NStarType NStarType ? NStarType.ToString() : NullType.ToString();
 			case StringTypeName when data is String String:

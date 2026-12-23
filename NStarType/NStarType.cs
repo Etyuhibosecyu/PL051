@@ -57,6 +57,8 @@ public readonly record struct NStarType(BlockStack MainType, BranchCollection Ex
 		new(BlockType.Interface, nameof(IDisposable), 1)), NoBranches);
 	public static readonly NStarType ExceptionType = new(new(new(BlockType.Namespace, SystemName, 1),
 		new(BlockType.Class, nameof(Exception), 1)), NoBranches);
+	public static readonly NStarType RedStarSoftLinqType = new(new(new(BlockType.Namespace, SystemName, 1),
+		new(BlockType.Class, nameof(RedStarSoftLinq), 1)), NoBranches);
 	public static readonly NStarType ChainType = new(new(new(BlockType.Namespace, SystemName, 1),
 		new(BlockType.Namespace, CollectionsName, 1), new(BlockType.Struct, nameof(Chain), 1)), NoBranches);
 	public static readonly NStarType UnsafeStringType = new(new(new(BlockType.Namespace, SystemName, 1),
@@ -172,10 +174,10 @@ public readonly record struct NStarType(BlockStack MainType, BranchCollection Ex
 		or CharTypeName or IntTypeName;
 
 	public static (BlockStack Container, String Type) SplitType(BlockStack blockStack) =>
-		(new(blockStack.ToList().SkipLast(1)), blockStack.TryPeek(out var block) ? block.Name : []);
+		(new(blockStack.SkipLast(1)), blockStack.TryPeek(out var block) ? block.Name : []);
 
 	public static (BlockStack Container, String Type) SplitType(Stack<Block> blockStack) =>
-		(new(blockStack.ToList().SkipLast(1)), blockStack.TryPeek(out var block) ? block.Name : []);
+		(new(blockStack.SkipLast(1)), blockStack.TryPeek(out var block) ? block.Name : []);
 
 	public static bool SupportsBitwise(ReadOnlySpan<char> basicType) =>
 		IsInteger(basicType) || basicType is UnsignedLongRealTypeName or UnsignedLongDecimalTypeName;

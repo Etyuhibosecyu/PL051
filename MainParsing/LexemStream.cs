@@ -670,7 +670,8 @@ public class LexemStream
 			nameFunctions.Add(new(container.TryPeek(out var block) && block.BlockType is BlockType.Class
 				or BlockType.Struct or BlockType.Interface or BlockType.Delegate
 				? name : RandomVarName().ToNString(), [],
-				(new([new(BlockType.Primitive, "???", 1)]), NoBranches), attributes, [], null));
+				(new([new(BlockType.Primitive, "???", 1)]), NoBranches), attributes, [],
+				new("type", 0, []) { Extra = new NStarType(container, NoBranches) }));
 			blocksToJump.Add((container, nameof(Function), name, blockStart, pos));
 			if (!(C.UserDefinedFunctionIndexes.TryGetValue(container, out var containerIndexes)
 				&& actualFunctionIndexes.TryGetValue(container, out var dic)))
@@ -1039,6 +1040,9 @@ public class LexemStream
 
 	private protected static bool IsValidBaseClass(TypeAttributes attributes) =>
 		(attributes & TypeAttributes.Delegate) is TypeAttributes.None or TypeAttributes.Abstract or TypeAttributes.Interface;
+
+	private protected static bool IsValidInterface(TypeAttributes attributes) =>
+		(attributes & TypeAttributes.Delegate) == TypeAttributes.Interface;
 
 	public static implicit operator LexemStream((List<Lexem> Lexems, String String, List<String> ErrorsList,
 		int ErrorOccurred) x) => new(x.Lexems, x.String, x.ErrorsList, x.ErrorOccurred);

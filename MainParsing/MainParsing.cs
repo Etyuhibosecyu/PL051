@@ -222,6 +222,8 @@ public partial class MainParsing : LexemStream
 	{
 		(String Next, String TreeLabel, List<String> Operators) taskWithoutIndex;
 		var localTask = task.ToString();
+#pragma warning disable IDE0079 // Удалить ненужное подавление
+#pragma warning disable S1121
 		return localTask switch
 		{
 			Parameters => IncreaseStack(nameof(Parameter), currentTask: "Parameters2",
@@ -253,6 +255,8 @@ public partial class MainParsing : LexemStream
 			"HypernameUsingType" or "HypernameNotCallUsingType" => HypernameConstOrUsingType(DeclarationWay.Using),
 			_ => MainParseDelegate(localTask)(),
 		};
+#pragma warning restore S1121
+#pragma warning restore IDE0079 // Удалить ненужное подавление
 	}
 
 	private ParseAction MainParseDelegate(string task) => task switch
@@ -354,8 +358,8 @@ public partial class MainParsing : LexemStream
 		nameof(HypernameIndexes) or HypernameNotCallIndexes => HypernameIndexes,
 		HypernameClosing or HypernameNotCallClosing or "BasicExpr4" => HypernameClosing_BasicExpr4,
 		nameof(Indexes2) => Indexes2,
-		nameof(Type) or nameof(TypeConstraints.BaseClassOrInterface) or nameof(TypeConstraints.NotAbstract)
-			or nameof(TypeConstraints.EnumType) => Type,
+		nameof(Type) or nameof(TypeConstraints.BaseClassOrInterface) or nameof(TypeConstraints.BaseInterface)
+			or nameof(TypeConstraints.NotAbstract) or nameof(TypeConstraints.EnumType) => Type,
 		nameof(IdentifierType2) => IdentifierType2,
 		nameof(TypeListFail) => TypeListFail,
 		nameof(TypeList) => TypeList,
@@ -488,7 +492,7 @@ public partial class MainParsing : LexemStream
 					_TBStack[_Stackpos] = new(nameof(Main), [treeBranch]);
 			}
 			else if (_TBStack[_Stackpos]!.Name == nameof(Main)
-				&& treeBranch.Name.AsSpan() is nameof(Class) or nameof(BlockType.Struct)
+				&& treeBranch.Name.AsSpan() is nameof(Class) or nameof(BlockType.Struct) or nameof(BlockType.Interface)
 				or nameof(Function) or nameof(Constructor) or ReturnString or Break)
 				_TBStack[_Stackpos]?.Add(treeBranch);
 			else if (treeBranch.Name == nameof(Main) && treeBranch.Length == 1
@@ -534,9 +538,9 @@ public partial class MainParsing : LexemStream
 		{
 			containerTempTypes.BreakFilterInPlace(x => x.EndPos >= 0, out var wrongTempTypes);
 			containerVariables.ExceptWith(wrongTempTypes.Convert(x => x.Name));
-			C.Variables.ExceptWith(C.Variables.Filter(x => x.Value.Length < 0));
+			C.Variables.ExceptWith(C.Variables.Filter(x => x.Value.Length == 0));
 			containerTempTypes.FilterInPlace(x => x.EndPos >= 0);
-			C.TempTypes.ExceptWith(C.TempTypes.Filter(x => x.Value.Length < 0));
+			C.TempTypes.ExceptWith(C.TempTypes.Filter(x => x.Value.Length == 0));
 		}
 	}
 
@@ -574,7 +578,9 @@ public partial class MainParsing : LexemStream
 			new(blocksToJump[blocksToJumpPos].Name, pos, pos + 1, container));
 		pos = blocksToJump[blocksToJumpPos].End;
 		if (CheckClassSubordination())
-			return CheckColonAndAddTask(nameof(TypeConstraints.BaseClassOrInterface), nameof(Class2), blockType);
+			return CheckColonAndAddTask(blockType is BlockType.Struct or BlockType.Interface
+				? nameof(TypeConstraints.BaseInterface) : nameof(TypeConstraints.BaseClassOrInterface),
+				nameof(Class2), blockType);
 		else
 			return CheckOpeningBracketAndAddTask(nameof(ClassMain), nameof(ClassClosing), blockType);
 	}
@@ -583,6 +589,15 @@ public partial class MainParsing : LexemStream
 	{
 		CheckSuccess();
 		TransformErrorMessage2();
+		if (pos < end && IsCurrentLexemOperator(","))
+		{
+			if (!System.Enum.TryParse<BlockType>(blocksToJump[blocksToJumpPos].Type.AsSpan(), out var blockType))
+				return _SuccessStack[_Stackpos] = false;
+			return IncreaseStack(blockType is BlockType.Struct or BlockType.Interface
+				? nameof(TypeConstraints.BaseInterface) : nameof(TypeConstraints.BaseClassOrInterface),
+				currentTask: nameof(Class2), pos_: pos + 1, applyPos: true, applyCurrentTask: true,
+				container_: new(container.ToList().Append(new(blockType, blocksToJump[blocksToJumpPos].Name, 1))));
+		}
 		pos = registeredTypes[registeredTypesPos].End;
 		return CheckOpeningBracketAndAddTask(nameof(ClassMain), nameof(ClassClosing),
 			System.Enum.Parse<BlockType>(blocksToJump[blocksToJumpPos].Type.AsSpan()),
@@ -610,7 +625,45 @@ public partial class MainParsing : LexemStream
 				return;
 			}
 			var t = C.UserDefinedTypes[(registeredTypes[registeredTypesPos].Container, registeredTypes[registeredTypesPos].Name)];
-			t.BaseTypes = NStarType;
+			if (!t.BaseTypes[0].Equals(NullType) && NStarType.MainType.TryPeek(out block)
+				&& block.BlockType != BlockType.Interface)
+			{
+				_TBStack[_Stackpos]?.Add(new TreeBranch("type", registeredTypes[registeredTypesPos].Start,
+					registeredTypes[registeredTypesPos].End, container)
+				{
+					Extra = NullType
+				});
+				GenerateMessage(0x204A, treeBranch.Pos, true);
+				return;
+			}
+			else if (NStarType.MainType.SkipLast(1).Equals(container)
+				&& NStarType.MainType.TryPeek(out block) && block.Name == registeredTypes[registeredTypesPos].Name)
+			{
+				_TBStack[_Stackpos]?.Add(new TreeBranch("type", registeredTypes[registeredTypesPos].Start,
+					registeredTypes[registeredTypesPos].End, container)
+				{
+					Extra = NullType
+				});
+				GenerateMessage(0x204C, treeBranch.Pos, true);
+				return;
+			}
+			else if (C.GetBaseTypes(NStarType).Any(x => x.MainType.SkipLast(1).Equals(container)
+				&& x.MainType.TryPeek(out block) && block.Name == registeredTypes[registeredTypesPos].Name))
+			{
+				_TBStack[_Stackpos]?.Add(new TreeBranch("type", registeredTypes[registeredTypesPos].Start,
+					registeredTypes[registeredTypesPos].End, container)
+				{
+					Extra = NullType
+				});
+				GenerateMessage(0x204D, treeBranch.Pos, true);
+				return;
+			}
+			else if (t.BaseTypes[0].Equals(NullType))
+				t.BaseTypes[0] = NStarType;
+			else if (t.BaseTypes.Contains(NStarType))
+				GenerateMessage(0x8024, treeBranch.Pos, true);
+			else
+				t.BaseTypes.Add(NStarType);
 			C.UserDefinedTypes[(registeredTypes[registeredTypesPos].Container, registeredTypes[registeredTypesPos].Name)] = t;
 			_TBStack[_Stackpos]?.Add(treeBranch ?? TreeBranch.DoNotAdd());
 		}
@@ -677,9 +730,11 @@ public partial class MainParsing : LexemStream
 				C.UserDefinedMethods.Add(propertyContainer, containerFunctions);
 			}
 			containerFunctions.Add(nameof(Equals), [new(nameof(Equals), [], BoolType, FunctionAttributes.None,
-				[new(ObjectType, "obj", ParameterAttributes.None, [])], null)]);
+				[new(ObjectType, "obj", ParameterAttributes.None, [])],
+				new("type", 0, []) { Extra = new NStarType(container, NoBranches) })]);
 			containerFunctions.Add(nameof(GetHashCode),
-				[new(nameof(GetHashCode), [], IntType, FunctionAttributes.None, [], null)]);
+				[new(nameof(GetHashCode), [], IntType, FunctionAttributes.None, [],
+				new("type", 0, []) { Extra = new NStarType(container, NoBranches) })]);
 			if (!C.UserDefinedProperties.TryGetValue(propertyContainer, out var containerProperties))
 			{
 				containerProperties = [];
@@ -1245,11 +1300,11 @@ public partial class MainParsing : LexemStream
 		ExtendedMethodParameters parameters = [];
 		if (C.UserDefinedTypes.TryGetValue(SplitType(container), out var userDefinedType)
 			&& CreateVar(C.GetAllProperties(userDefinedType.BaseTypes[0].MainType), out var baseProperties).Length != 0)
-			foreach (var property in baseProperties)
+			foreach (var property in baseProperties.Convert(x => x.Value))
 			{
-				if (property.Value.Attributes is not (PropertyAttributes.None or PropertyAttributes.Internal))
+				if (property.Attributes is not (PropertyAttributes.None or PropertyAttributes.Internal))
 					continue;
-				parameters.Add(new(property.Value.NStarType,
+				parameters.Add(new(property.NStarType,
 					new(RandomVarName()), ParameterAttributes.Optional, NullString));
 			}
 		if (C.UserDefinedProperties.TryGetValue(container, out var properties)
@@ -1677,6 +1732,9 @@ public partial class MainParsing : LexemStream
 		}
 		var attributes = (PropertyAttributes)paramCollection[0];
 		var name = (String)paramCollection[2];
+		if (containerProperties.ContainsKey(name)
+			|| C.UserDefinedMethods.TryGetValue(container, out var containerMethods) && containerMethods.ContainsKey(name))
+			GenerateMessage(0x204B, _TBStack[_Stackpos]?.Pos ?? treeBranch?.Pos ?? 0, true, name);
 		if ((attributes & (PropertyAttributes.Private | PropertyAttributes.Protected | PropertyAttributes.Internal
 			| PropertyAttributes.SetOnce | PropertyAttributes.Required))
 			== (PropertyAttributes.SetOnce | PropertyAttributes.Required))
@@ -1686,26 +1744,26 @@ public partial class MainParsing : LexemStream
 			return EndWithEmpty();
 		}
 		if (treeBranch is null)
-			containerProperties.Add(name, new(NStarType, attributes, []));
-		else if (treeBranch.Length == 0 && MainParsing.TryParse(treeBranch.Name.AsSpan(), out var value))
-			containerProperties.Add(name, new(NStarType, attributes, value.ToString(true)));
+			containerProperties.TryAdd(name, new(NStarType, attributes, []));
+		else if (treeBranch.Length == 0 && TryParse(treeBranch.Name.AsSpan(), out var value))
+			containerProperties.TryAdd(name, new(NStarType, attributes, value.ToString(true)));
 		else if (treeBranch.Name == "Expr" && treeBranch.Length == 1 && treeBranch[0].Length == 0
-			&& MainParsing.TryParse(treeBranch[0].Name.AsSpan(), out value))
-			containerProperties.Add(name, new(NStarType, attributes, value.ToString(true)));
+			&& TryParse(treeBranch[0].Name.AsSpan(), out value))
+			containerProperties.TryAdd(name, new(NStarType, attributes, value.ToString(true)));
 		else
-			containerProperties.Add(name, new(NStarType, attributes, []));
+			containerProperties.TryAdd(name, new(NStarType, attributes, []));
 		var t = C.UserDefinedTypes[SplitType(container)];
 		if ((attributes & PropertyAttributes.Static) == 0)
 		{
 			t.Decomposition ??= [];
-			t.Decomposition.Add(name, new("type", pos, container) { Extra = NStarType });
+			t.Decomposition.TryAdd(name, new("type", pos, container) { Extra = NStarType });
 			C.UserDefinedTypes[SplitType(container)] = t;
 			if (!C.UserDefinedPropertiesMapping.TryGetValue(container, out var containerPropertiesMapping))
 			{
 				containerPropertiesMapping = [];
 				C.UserDefinedPropertiesMapping.Add(container, containerPropertiesMapping);
 			}
-			containerPropertiesMapping.Add(name, containerPropertiesMapping.Length);
+			containerPropertiesMapping.TryAdd(name, containerPropertiesMapping.Length);
 		}
 		if (!C.UserDefinedPropertiesOrder.TryGetValue(container, out var containerPropertiesOrder))
 		{
@@ -1735,14 +1793,14 @@ public partial class MainParsing : LexemStream
 		}
 		if (treeBranch is null)
 			containerConstants.Add(name, new(NStarType, attributes, new(NullString, 0, [])));
-		else if (treeBranch.Length == 0 && MainParsing.TryParse(treeBranch.Name.AsSpan(), out var value))
+		else if (treeBranch.Length == 0 && TryParse(treeBranch.Name.AsSpan(), out var value))
 			containerConstants.Add(name, new(NStarType, attributes, new(value.ToString(true),
 				treeBranch.Pos, treeBranch.Container)
 			{
 				Extra = value.GetNStarType()
 			}));
 		else if (treeBranch.Name == "Expr" && treeBranch.Length == 1 && treeBranch[0].Length == 0
-			&& MainParsing.TryParse(treeBranch[0].Name.AsSpan(), out value))
+			&& TryParse(treeBranch[0].Name.AsSpan(), out value))
 			containerConstants.Add(name, new(NStarType, attributes, new(value.ToString(true),
 				treeBranch.Pos, treeBranch.Container)
 			{
@@ -3725,6 +3783,7 @@ public partial class MainParsing : LexemStream
 		var constraints = task.AsSpan() switch
 		{
 			nameof(TypeConstraints.BaseClassOrInterface) => TypeConstraints.BaseClassOrInterface,
+			nameof(TypeConstraints.BaseInterface) => TypeConstraints.BaseInterface,
 			nameof(TypeConstraints.NotAbstract) => TypeConstraints.NotAbstract,
 			nameof(TypeConstraints.EnumType) => TypeConstraints.EnumType,
 			_ => TypeConstraints.None,
@@ -3876,7 +3935,7 @@ public partial class MainParsing : LexemStream
 		}
 		else if (container.Length == 0 && PrimitiveTypes.ContainsKey(s))
 		{
-			if (constraints is TypeConstraints.BaseClassOrInterface or TypeConstraints.BaseInterface)
+			if (constraints == TypeConstraints.BaseClassOrInterface)
 			{
 				NStarType = NullType;
 				_ExtraStack[_Stackpos - 1] = NStarType;
@@ -3885,7 +3944,16 @@ public partial class MainParsing : LexemStream
 				outerResult = _SuccessStack[_Stackpos] = false;
 				return false;
 			}
-			if (!ioContext && s == nameof(DateTime))
+			else if (constraints == TypeConstraints.BaseInterface)
+			{
+				NStarType = NullType;
+				_ExtraStack[_Stackpos - 1] = NStarType;
+				_TBStack[_Stackpos] = new("type", pos, new(container)) { Extra = NStarType };
+				GenerateMessage(0x2036, pos, false);
+				outerResult = _SuccessStack[_Stackpos] = false;
+				return false;
+			}
+			else if (!ioContext && s == nameof(DateTime))
 			{
 				NStarType = NullType;
 				_ExtraStack[_Stackpos - 1] = NStarType;
@@ -3894,7 +3962,7 @@ public partial class MainParsing : LexemStream
 				outerResult = _SuccessStack[_Stackpos] = false;
 				return false;
 			}
-			if (typeDepth != 0 && s == "var")
+			else if (typeDepth != 0 && s == "var")
 			{
 				NStarType = WrongVarType;
 				_ExtraStack[_Stackpos - 1] = NStarType;
@@ -3960,13 +4028,23 @@ public partial class MainParsing : LexemStream
 		else if (IsExtendedType(@namespace, out var value))
 		{
 			var (Restrictions, Attributes) = value;
-			if (constraints is TypeConstraints.BaseClassOrInterface or TypeConstraints.BaseInterface
+			if (constraints == TypeConstraints.BaseClassOrInterface
 				&& !IsValidBaseClass(Attributes) && !(pos + 1 < end && IsLexemOperator(pos + 1, ".")))
 			{
 				NStarType = NullType;
 				_ExtraStack[_Stackpos - 1] = NStarType;
 				_TBStack[_Stackpos] = new("type", pos, new(container)) { Extra = NStarType };
 				GenerateMessage(0x2015, pos, false);
+				outerResult = _SuccessStack[_Stackpos] = false;
+				return false;
+			}
+			else if (constraints == TypeConstraints.BaseInterface
+				&& !IsValidInterface(Attributes) && !(pos + 1 < end && IsLexemOperator(pos + 1, ".")))
+			{
+				NStarType = NullType;
+				_ExtraStack[_Stackpos - 1] = NStarType;
+				_TBStack[_Stackpos] = new("type", pos, new(container)) { Extra = NStarType };
+				GenerateMessage(0x2036, pos, false);
 				outerResult = _SuccessStack[_Stackpos] = false;
 				return false;
 			}
@@ -4013,13 +4091,23 @@ public partial class MainParsing : LexemStream
 		else if (IsUserDefinedType(out var value2))
 		{
 			var (_, Attributes, BaseType, _) = value2;
-			if (constraints is TypeConstraints.BaseClassOrInterface or TypeConstraints.BaseInterface
+			if (constraints == TypeConstraints.BaseClassOrInterface
 				&& !IsValidBaseClass(Attributes) && !(pos + 1 < end && IsLexemOperator(pos + 1, ".")))
 			{
 				NStarType = NullType;
 				_ExtraStack[_Stackpos - 1] = NStarType;
 				_TBStack[_Stackpos] = new("type", pos, new(container)) { Extra = NStarType };
 				GenerateMessage(0x2015, pos, false);
+				outerResult = _SuccessStack[_Stackpos] = false;
+				return false;
+			}
+			else if (constraints == TypeConstraints.BaseInterface
+				&& !IsValidInterface(Attributes) && !(pos + 1 < end && IsLexemOperator(pos + 1, ".")))
+			{
+				NStarType = NullType;
+				_ExtraStack[_Stackpos - 1] = NStarType;
+				_TBStack[_Stackpos] = new("type", pos, new(container)) { Extra = NStarType };
+				GenerateMessage(0x2036, pos, false);
 				outerResult = _SuccessStack[_Stackpos] = false;
 				return false;
 			}
@@ -4135,13 +4223,18 @@ public partial class MainParsing : LexemStream
 			NStarType = (new((container.Length != 0 ? container
 				: new(namespace2.Split('.').Convert(x => new Block(BlockType.Namespace, x, 1))))
 				.Append(new(blockType, s, 1))), NoBranches);
-			if (constraints is TypeConstraints.BaseClassOrInterface or TypeConstraints.BaseInterface
+			if (constraints == TypeConstraints.BaseClassOrInterface
 				&& (!netType.IsClass && !netType.IsInterface || netType.IsSealed))
 			{
 				NStarType = NullType;
 				GenerateMessage(0x2015, pos, false);
 			}
-			if (constraints == TypeConstraints.NotAbstract && netType.IsAbstract)
+			else if (constraints == TypeConstraints.BaseInterface && !netType.IsInterface)
+			{
+				NStarType = NullType;
+				GenerateMessage(0x2036, pos, false);
+			}
+			else if (constraints == TypeConstraints.NotAbstract && netType.IsAbstract)
 			{
 				NStarType = NullType;
 				GenerateMessage(0x2023, pos, false, NStarType.ToString());
@@ -4270,12 +4363,20 @@ public partial class MainParsing : LexemStream
 		NStarType NStarType;
 		if (s.AsSpan() is "short" or "long")
 		{
-			if (constraints is TypeConstraints.BaseClassOrInterface or TypeConstraints.BaseInterface)
+			if (constraints == TypeConstraints.BaseClassOrInterface)
 			{
 				NStarType = NullType;
 				_ExtraStack[_Stackpos - 1] = NStarType;
 				_TBStack[_Stackpos] = new("type", pos, container) { Extra = NStarType };
 				GenerateMessage(0x2015, pos, false);
+				return _SuccessStack[_Stackpos] = false;
+			}
+			else if (constraints == TypeConstraints.BaseInterface)
+			{
+				NStarType = NullType;
+				_ExtraStack[_Stackpos - 1] = NStarType;
+				_TBStack[_Stackpos] = new("type", pos, container) { Extra = NStarType };
+				GenerateMessage(0x2036, pos, false);
 				return _SuccessStack[_Stackpos] = false;
 			}
 			_PosStack[_Stackpos] = ++pos;
@@ -4288,7 +4389,8 @@ public partial class MainParsing : LexemStream
 				return _SuccessStack[_Stackpos] = false;
 			}
 			else if (lexems[pos].Type == LexemType.Identifier && (lexems[pos].String.AsSpan() is CharTypeName or IntTypeName
-				|| s == "long" && lexems[pos].String.AsSpan() is "long" or RealTypeName or DecimalTypeName))
+				|| s == "long" && lexems[pos].String.AsSpan() is "long" or RealTypeName or DecimalTypeName
+				or ComplexTypeName or DeccomplexTypeName))
 			{
 				NStarType = (new([new(BlockType.Primitive, s + " " + lexems[pos].String, 1)]), NoBranches);
 				_PosStack[_Stackpos] = ++pos;
@@ -4305,12 +4407,20 @@ public partial class MainParsing : LexemStream
 		}
 		else if (s == "unsigned")
 		{
-			if (constraints is TypeConstraints.BaseClassOrInterface or TypeConstraints.BaseInterface)
+			if (constraints == TypeConstraints.BaseClassOrInterface)
 			{
 				NStarType = NullType;
 				_ExtraStack[_Stackpos - 1] = NStarType;
 				_TBStack[_Stackpos] = new("type", pos, container) { Extra = NStarType };
 				GenerateMessage(0x2015, pos, false);
+				return _SuccessStack[_Stackpos] = false;
+			}
+			else if (constraints == TypeConstraints.BaseInterface)
+			{
+				NStarType = NullType;
+				_ExtraStack[_Stackpos - 1] = NStarType;
+				_TBStack[_Stackpos] = new("type", pos, container) { Extra = NStarType };
+				GenerateMessage(0x2036, pos, false);
 				return _SuccessStack[_Stackpos] = false;
 			}
 			String mediumWord = [];
@@ -4335,7 +4445,8 @@ public partial class MainParsing : LexemStream
 				return _SuccessStack[_Stackpos] = false;
 			}
 			else if (lexems[pos].Type == LexemType.Identifier
-				&& lexems[pos].String.AsSpan() is IntTypeName or "long" or RealTypeName or DecimalTypeName)
+				&& (lexems[pos].String == IntTypeName
+				|| mediumWord == "long " && lexems[pos].String.AsSpan() is "long" or RealTypeName or DecimalTypeName))
 			{
 				NStarType = (new([new(BlockType.Primitive, s + " " + mediumWord + lexems[pos].String, 1)]), NoBranches);
 				_PosStack[_Stackpos] = ++pos;
@@ -4354,9 +4465,14 @@ public partial class MainParsing : LexemStream
 		{
 			if (collectionTypes[^1] == "list")
 				GenerateMessage(0x8003, pos, false);
-			if (constraints is TypeConstraints.BaseClassOrInterface or TypeConstraints.BaseInterface)
+			if (constraints == TypeConstraints.BaseClassOrInterface)
 			{
 				GenerateMessage(0x2015, pos, false);
+				return _SuccessStack[_Stackpos] = false;
+			}
+			else if (constraints == TypeConstraints.BaseInterface)
+			{
+				GenerateMessage(0x2036, pos, false);
 				return _SuccessStack[_Stackpos] = false;
 			}
 			if (pos > 0 && lexems[pos - 1].String == ".")
@@ -4435,12 +4551,21 @@ public partial class MainParsing : LexemStream
 		bool @class, out bool outerResult)
 	{
 		NStarType NStarType;
-		if (constraints is TypeConstraints.BaseClassOrInterface or TypeConstraints.BaseInterface && !@class)
+		if (constraints == TypeConstraints.BaseClassOrInterface && !@class)
 		{
 			NStarType = NullType;
 			_ExtraStack[_Stackpos - 1] = NStarType;
 			_TBStack[_Stackpos] = new("type", pos, new(container)) { Extra = NStarType };
 			GenerateMessage(0x2015, pos, false);
+			outerResult = _SuccessStack[_Stackpos] = false;
+			return false;
+		}
+		else if (constraints == TypeConstraints.BaseInterface && !@class)
+		{
+			NStarType = NullType;
+			_ExtraStack[_Stackpos - 1] = NStarType;
+			_TBStack[_Stackpos] = new("type", pos, new(container)) { Extra = NStarType };
+			GenerateMessage(0x2036, pos, false);
 			outerResult = _SuccessStack[_Stackpos] = false;
 			return false;
 		}
@@ -4546,7 +4671,7 @@ public partial class MainParsing : LexemStream
 				NStarType = NullType;
 				_ExtraStack[_Stackpos - 1] = NStarType;
 				_TBStack[_Stackpos] = new("type", pos, new(container)) { Extra = NStarType };
-				GenerateMessage(0x2026, pos, false, @namespace);
+				GenerateMessage(0x2026, pos, false, fullNamespace);
 			}
 			else
 			{
@@ -4596,7 +4721,7 @@ public partial class MainParsing : LexemStream
 		{
 			if (_ExtraStack[_Stackpos - 1] is not BranchCollection typeParts)
 				_ExtraStack[_Stackpos - 1] = typeParts = [];
-			typeParts.Add(MainParsing.TryParse(targetBranch.Name.AsSpan(), out var value)
+			typeParts.Add(TryParse(targetBranch.Name.AsSpan(), out var value)
 				? new(value.ToString(true), targetBranch.Pos, []) : treeBranch);
 			_PosStack[_Stackpos] = ++pos;
 			if (treeBranch.Length != 0 && targetBranch.Extra is NStarType ReturnNStarType)
@@ -5534,20 +5659,74 @@ public partial class MainParsing : LexemStream
 		else if (s[^1] == 'c')
 		{
 			s2 = s[..^1];
+			var modifier = 0;
+			if (s2.EndsWith('m'))
+			{
+				modifier++;
+				s2 = s2[..^1];
+				if (s2.EndsWith('L'))
+				{
+					modifier++;
+					s2 = s2[..^1];
+				}
+			}
+			else if (s2.EndsWith('L'))
+			{
+				modifier = 3;
+				s2 = s2[..^1];
+			}
 			if (!s2.All(x => (uint)(x - '0') <= 9 || ".Ee+-".Contains(x)))
 				return false;
-			if (!double.TryParse(s2, out var n))
+			if (modifier == 0 && double.TryParse(s2, out var r))
+				result = new Complex(r, 0d);
+			else if (modifier == 1 && double.TryParse(s2, out r))
+			{
+				if (!decimal.TryParse(s2, out var m))
+					m = r.ToDecimal();
+				result = new Deccomplex(m, 0m);
+			}
+			else if (modifier == 2 && LongDecimal.TryParse(s2, out var lm))
+				result = new LongDeccomplex(lm, 0m);
+			else if (modifier == 3 && LongReal.TryParse(s2, out var lc))
+				result = new LongComplex(lc, 0d);
+			else
 				return false;
-			result = new Complex(n, 0);
 		}
 		else if (s[^1] == 'i')
 		{
 			s2 = s[..^1];
+			var modifier = 0;
+			if (s2.EndsWith('m'))
+			{
+				modifier++;
+				s2 = s2[..^1];
+				if (s2.EndsWith('L'))
+				{
+					modifier++;
+					s2 = s2[..^1];
+				}
+			}
+			else if (s2.EndsWith('L'))
+			{
+				modifier = 3;
+				s2 = s2[..^1];
+			}
 			if (!s2.All(x => (uint)(x - '0') <= 9 || ".Ee+-".Contains(x)))
 				return false;
-			if (!double.TryParse(s2, out var n))
+			if (modifier == 0 && double.TryParse(s2, out var r))
+				result = new Complex(0d, r);
+			else if (modifier == 1 && double.TryParse(s2, out r))
+			{
+				if (!decimal.TryParse(s2, out var m))
+					m = r.ToDecimal();
+				result = new Deccomplex(0m, m);
+			}
+			else if (modifier == 2 && LongDecimal.TryParse(s2, out var lm))
+				result = new LongDeccomplex(0m, lm);
+			else if (modifier == 3 && LongReal.TryParse(s2, out var lc))
+				result = new LongComplex(0d, lc);
+			else
 				return false;
-			result = new Complex(0, n);
 		}
 		else if (s[0] == '\"' && s[^1] == '\"')
 			result = ((String)s).RemoveQuotes();

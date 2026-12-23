@@ -11,12 +11,15 @@ using Avalonia.Animation;
 using Avalonia.Controls;
 using Avalonia.Controls.PanAndZoom;
 using Avalonia.Controls.Primitives;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Layout;
+using Avalonia.LogicalTree;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
+using Avalonia.Styling;
 using NStar.BufferLib;
 using NStar.MathLib.Extras;
 using NStar.Mpir;
@@ -32,6 +35,7 @@ using NuGet.Protocol.Core.Types;
 using ReactiveUI;
 using RedStarMath;
 using System.Collections.Immutable;
+using System.ComponentModel;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
@@ -40,6 +44,7 @@ using System.Net.Sockets;
 using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.Serialization;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
 using System.Text;
@@ -192,19 +197,44 @@ public class BuiltInMemberCollections
 		{ (SystemName, nameof(DateTimeKind)), typeof(DateTimeKind) },
 		{ (SystemName, nameof(DayOfWeek)), typeof(DayOfWeek) },
 		{ (SystemName, nameof(DivideByZeroException)), typeof(DivideByZeroException) },
+		{ (SystemName, nameof(Enum)), typeof(Enum) },
 		{ (SystemName, nameof(Environment)), typeof(Environment) },
 		{ (SystemName, nameof(EventArgs)), typeof(EventArgs) },
 		{ (SystemName, nameof(EventHandler)), typeof(EventHandler<>) },
 		{ (SystemName, nameof(Exception)), typeof(Exception) },
 		{ (SystemName, nameof(FormatException)), typeof(FormatException) },
-		{ (SystemName, "IFloatNumber"), typeof(IFloatingPointConstants<>) },
+		{ (SystemName, nameof(IAdditionOperators<,,>)), typeof(IAdditionOperators<,,>) },
+		{ (SystemName, nameof(IAdditiveIdentity<,>)), typeof(IAdditiveIdentity<,>) },
+		{ (SystemName, nameof(IBitwiseOperators<,,>)), typeof(IBitwiseOperators<,,>) },
+		{ (SystemName, nameof(IComparisonOperators<,,>)), typeof(IComparisonOperators<,,>) },
+		{ (SystemName, nameof(IDecrementOperators<>)), typeof(IDecrementOperators<>) },
+		{ (SystemName, nameof(IDivisionOperators<,,>)), typeof(IDivisionOperators<,,>) },
+		{ (SystemName, nameof(IEqualityOperators<,,>)), typeof(IEqualityOperators<,,>) },
+		{ (SystemName, "IFloatNumber"), typeof(IFloatingPoint<>) },
+		{ (SystemName, nameof(IFormattable)), typeof(IFormattable) },
+		{ (SystemName, nameof(IIncrementOperators<>)), typeof(IIncrementOperators<>) },
 		{ (SystemName, "IIntegerNumber"), typeof(IBinaryInteger<>) },
+		{ (SystemName, nameof(IMinMaxValue<>)), typeof(IMinMaxValue<>) },
+		{ (SystemName, nameof(IModulusOperators<,,>)), typeof(IModulusOperators<,,>) },
+		{ (SystemName, nameof(IMpzTEquatable)), typeof(IMpzTEquatable) },
+		{ (SystemName, nameof(IMultiplicativeIdentity<,>)), typeof(IMultiplicativeIdentity<,>) },
+		{ (SystemName, nameof(IMultiplyOperators<,,>)), typeof(IMultiplyOperators<,,>) },
 		{ (SystemName, nameof(IndexOutOfRangeException)), typeof(IndexOutOfRangeException) },
 		{ (SystemName, nameof(INumber<>)), typeof(INumberBase<>) },
 		{ (SystemName, nameof(InvalidCastException)), typeof(InvalidCastException) },
 		{ (SystemName, nameof(InvalidOperationException)), typeof(InvalidOperationException) },
+		{ (SystemName, nameof(IParsable<>)), typeof(IParsable<>) },
+		{ (SystemName, nameof(IShiftOperators<,,>)), typeof(IShiftOperators<,,>) },
 		{ (SystemName, nameof(ISignedNumber<>)), typeof(ISignedNumber<>) },
+		{ (SystemName, nameof(ISpanFormattable)), typeof(ISpanFormattable) },
+		{ (SystemName, nameof(ISpanParsable<>)), typeof(ISpanParsable<>) },
+		{ (SystemName, nameof(ISubtractionOperators<,,>)), typeof(ISubtractionOperators<,,>) },
 		{ (SystemName, nameof(IUnsignedNumber<>)), typeof(IUnsignedNumber<>) },
+		{ (SystemName, nameof(IUnaryNegationOperators<,>)), typeof(IUnaryNegationOperators<,>) },
+		{ (SystemName, nameof(IUnaryPlusOperators<,>)), typeof(IUnaryPlusOperators<,>) },
+		{ (SystemName, "IUTF8SpanFormattable"), typeof(IUtf8SpanFormattable) },
+		{ (SystemName, "IUTF8SpanParsable"), typeof(IUtf8SpanParsable<>) },
+		{ (SystemName, nameof(MarshalByRefObject)), typeof(MarshalByRefObject) },
 		{ (SystemName, nameof(RedStarMath.Math)), typeof(RedStarMath.Math) },
 		{ (SystemName, nameof(NotImplementedException)), typeof(NotImplementedException) },
 		{ (SystemName, nameof(NotSupportedException)), typeof(NotSupportedException) },
@@ -257,16 +287,35 @@ public class BuiltInMemberCollections
 		{ (SystemThreading, nameof(TaskAwaiter<>)), typeof(TaskAwaiter<>) },
 		{ (SystemThreading, nameof(ValueTask<>)), typeof(ValueTask<>) },
 		{ (SystemThreading, nameof(ValueTaskAwaiter<>)), typeof(ValueTaskAwaiter<>) },
+		{ (SystemUnsafe, "#Array#"), typeof(Array) },
+		{ (SystemUnsafe, nameof(Delegate)), typeof(Delegate) },
+		{ (SystemUnsafe, nameof(G.Dictionary<,>) + "Raw"), typeof(G.Dictionary<,>) },
 		{ (SystemUnsafe, "EmptyTask"), typeof(Task) },
 		{ (SystemUnsafe, nameof(FuncDictionary<,>)), typeof(FuncDictionary<,>) },
 		{ (SystemUnsafe, "#Half#"), typeof(Half) },
+		{ (SystemUnsafe, nameof(IAsyncDisposable)), typeof(IAsyncDisposable) },
+		{ (SystemUnsafe, nameof(IAsyncResult)), typeof(IAsyncResult) },
+		{ (SystemUnsafe, nameof(IBinaryFloatingPointIeee754<>)), typeof(IBinaryFloatingPointIeee754<>) },
+		{ (SystemUnsafe, nameof(IBinaryNumber<>)), typeof(IBinaryNumber<>) },
+		{ (SystemUnsafe, nameof(IDeserializationCallback)), typeof(IDeserializationCallback) },
+		{ (SystemUnsafe, nameof(IExponentialFunctions<>)), typeof(IExponentialFunctions<>) },
+		{ (SystemUnsafe, nameof(IFloatingPointConstants<>)), typeof(IFloatingPointConstants<>) },
+		{ (SystemUnsafe, nameof(IFloatingPointIeee754<>)), typeof(IFloatingPointIeee754<>) },
+		{ (SystemUnsafe, nameof(IHyperbolicFunctions<>)), typeof(IHyperbolicFunctions<>) },
+		{ (SystemUnsafe, nameof(ILogarithmicFunctions<>)), typeof(ILogarithmicFunctions<>) },
 		{ (SystemUnsafe, "#Int128#"), typeof(Int128) },
+		{ (SystemUnsafe, nameof(IPowerFunctions<>)), typeof(IPowerFunctions<>) },
+		{ (SystemUnsafe, nameof(IRootFunctions<>)), typeof(IRootFunctions<>) },
+		{ (SystemUnsafe, nameof(ISerializable)), typeof(ISerializable) },
+		{ (SystemUnsafe, nameof(ITrigonometricFunctions<>)), typeof(ITrigonometricFunctions<>) },
 		{ (SystemUnsafe, nameof(Memory<>)), typeof(Memory<>) },
+		{ (SystemUnsafe, nameof(MulticastDelegate)), typeof(MulticastDelegate) },
 		{ (SystemUnsafe, nameof(ReadOnlyMemory<>)), typeof(ReadOnlyMemory<>) },
 		{ (SystemUnsafe, "#Single#"), typeof(float) },
 		{ (SystemUnsafe, "#UInt128#"), typeof(UInt128) },
 		{ (SystemUnsafe, "UnsafeString"), typeof(string) },
 		{ (SystemUnsafe, "ValueEmptyTask"), typeof(ValueTask) },
+		{ (SystemUnsafe, nameof(ValueType)), typeof(ValueType) },
 	};
 
 	/// <summary>
@@ -279,7 +328,9 @@ public class BuiltInMemberCollections
 		{ (SystemCollections, nameof(BaseDictionary<,,>)), typeof(BaseDictionary<,,>) },
 		{ (SystemCollections, nameof(BaseHashSet<,>)), typeof(BaseHashSet<,>) },
 		{ (SystemCollections, nameof(BaseIndexable<,>)), typeof(BaseIndexable<,>) },
+		{ (SystemCollections, nameof(BaseIndexable<>) + "Raw"), typeof(BaseIndexable<>) },
 		{ (SystemCollections, nameof(BaseList<,>)), typeof(BaseList<,>) },
+		{ (SystemCollections, nameof(BaseMutableIndexable<,>)), typeof(BaseMutableIndexable<,>) },
 		{ (SystemCollections, nameof(BaseSet<,>)), typeof(BaseSet<,>) },
 		{ (SystemCollections, nameof(BaseSortedSet<,>)), typeof(BaseSortedSet<,>) },
 		{ (SystemCollections, nameof(BaseSumList<,>)), typeof(BaseSumList<int, SumList>) },
@@ -289,6 +340,7 @@ public class BuiltInMemberCollections
 		{ (SystemCollections, nameof(Extents)), typeof(Extents) },
 		{ (SystemCollections, nameof(FastDelHashSet<>)), typeof(FastDelHashSet<>) },
 		{ (SystemCollections, nameof(Group<,>)), typeof(Group<,>) },
+		{ (SystemCollections, nameof(G.IEnumerator<>)), typeof(G.IEnumerator<>) },
 		{ (SystemCollections, nameof(G.LinkedList<>)), typeof(G.LinkedList<>) },
 		{ (SystemCollections, nameof(G.LinkedListNode<>)), typeof(G.LinkedListNode<>) },
 		{ (SystemCollections, nameof(LimitedQueue<>)), typeof(LimitedQueue<>) },
@@ -317,6 +369,7 @@ public class BuiltInMemberCollections
 		{ (SystemGUI, nameof(ColumnDefinition)), typeof(ColumnDefinition) },
 		{ (SystemGUI, nameof(ColumnDefinitions)), typeof(ColumnDefinitions) },
 		{ (SystemGUI, nameof(ComboBox)), typeof(ComboBox) },
+		{ (SystemGUI, nameof(ContentControl)), typeof(ContentControl) },
 		{ (SystemGUI, nameof(Control)), typeof(Control) },
 		{ (SystemGUI, nameof(Controls)), typeof(Controls) },
 		{ (SystemGUI, nameof(Decorator)), typeof(Decorator) },
@@ -331,12 +384,34 @@ public class BuiltInMemberCollections
 		{ (SystemGUI, nameof(HeaderedContentControl)), typeof(HeaderedContentControl) },
 		{ (SystemGUI, nameof(HorizontalAlignment)), typeof(HorizontalAlignment) },
 		{ (SystemGUI, nameof(IBrush)), typeof(IBrush) },
+		{ (SystemGUI, nameof(ICloseable)), typeof(ICloseable) },
+		{ (SystemGUI, nameof(IDataContextProvider)), typeof(IDataContextProvider) },
+		{ (SystemGUI, nameof(IDataTemplateHost)), typeof(IDataTemplateHost) },
+		{ (SystemGUI, nameof(IFocusScope)), typeof(IFocusScope) },
 		{ (SystemGUI, nameof(IImage)), typeof(IImage) },
+		{ (SystemGUI, nameof(IInputElement)), typeof(IInputElement) },
+		{ (SystemGUI, nameof(ILogical)), typeof(ILogical) },
+		{ (SystemGUI, nameof(ILogicalRoot)), typeof(ILogicalRoot) },
 		{ (SystemGUI, nameof(Image)), typeof(Image) },
 		{ (SystemGUI, nameof(ImageBrush)), typeof(ImageBrush) },
+		{ (SystemGUI, nameof(INamed)), typeof(INamed) },
+		{ (SystemGUI, nameof(INotifyPropertyChanged)), typeof(INotifyPropertyChanged) },
+		{ (SystemGUI, nameof(InputElement)), typeof(InputElement) },
+		{ (SystemGUI, nameof(Interactive)), typeof(Interactive) },
 		{ (SystemGUI, nameof(IResourceDictionary)), typeof(IResourceDictionary) },
+		{ (SystemGUI, nameof(IResourceHost)), typeof(IResourceHost) },
+		{ (SystemGUI, nameof(IResourceNode)), typeof(IResourceNode) },
+		{ (SystemGUI, nameof(ISetInheritanceParent)), typeof(ISetInheritanceParent) },
+		{ (SystemGUI, nameof(ISetLogicalParent)), typeof(ISetLogicalParent) },
+		{ (SystemGUI, nameof(ISetterValue)), typeof(ISetterValue) },
+		{ (SystemGUI, nameof(IStyleHost)), typeof(IStyleHost) },
+		{ (SystemGUI, nameof(ISupportInitialize)), typeof(ISupportInitialize) },
+		{ (SystemGUI, nameof(ISupportInitializeNotification)), typeof(ISupportInitializeNotification) },
 		{ (SystemGUI, nameof(ItemsControl)), typeof(ItemsControl) },
+		{ (SystemGUI, nameof(IThemeVariantHost)), typeof(IThemeVariantHost) },
 		{ (SystemGUI, nameof(KeyEventArgs)), typeof(KeyEventArgs) },
+		{ (SystemGUI, nameof(Label)), typeof(Label) },
+		{ (SystemGUI, nameof(Layoutable)), typeof(Layoutable) },
 		{ (SystemGUI, nameof(Panel)), typeof(Panel) },
 		{ (SystemGUI, nameof(PixelPoint)), typeof(PixelPoint) },
 		{ (SystemGUI, nameof(Point)), typeof(Point) },
@@ -355,6 +430,7 @@ public class BuiltInMemberCollections
 		{ (SystemGUI, nameof(SolidColorBrush)), typeof(SolidColorBrush) },
 		{ (SystemGUI, nameof(SplitView)), typeof(SplitView) },
 		{ (SystemGUI, nameof(StackPanel)), typeof(StackPanel) },
+		{ (SystemGUI, nameof(StyledElement)), typeof(StyledElement) },
 		{ (SystemGUI, nameof(TabControl)), typeof(TabControl) },
 		{ (SystemGUI, nameof(TemplatedControl)), typeof(TemplatedControl) },
 		{ (SystemGUI, nameof(TextBlock)), typeof(TextBlock) },
@@ -363,9 +439,12 @@ public class BuiltInMemberCollections
 		{ (SystemGUI, nameof(TileBrush)), typeof(TileBrush) },
 		{ (SystemGUI, nameof(ToggleButton)), typeof(ToggleButton) },
 		{ (SystemGUI, nameof(ToolTip)), typeof(ToolTip) },
+		{ (SystemGUI, nameof(TopLevel)), typeof(TopLevel) },
 		{ (SystemGUI, nameof(UniformGrid)), typeof(UniformGrid) },
 		{ (SystemGUI, nameof(VerticalAlignment)), typeof(VerticalAlignment) },
+		{ (SystemGUI, nameof(Visual)), typeof(Visual) },
 		{ (SystemGUI, nameof(Window)), typeof(Window) },
+		{ (SystemGUI, nameof(WindowBase)), typeof(WindowBase) },
 		{ (SystemGUI, nameof(WrapPanel)), typeof(WrapPanel) },
 		{ (SystemGUI, nameof(ZoomBorder)), typeof(ZoomBorder) },
 		{ (SystemIO, nameof(Directory)), typeof(Directory) },
@@ -391,6 +470,12 @@ public class BuiltInMemberCollections
 		{ (SystemNet, nameof(NetworkStream)), typeof(NetworkStream) },
 		{ (SystemNet, nameof(TcpClient)), typeof(TcpClient) },
 		{ (SystemNet, nameof(TcpListener)), typeof(TcpListener) },
+		{ (SystemUnsafe, nameof(FastDelHashSet<,>) + "Raw"), typeof(FastDelHashSet<,>) },
+		{ (SystemUnsafe, nameof(List<,>) + "Raw"), typeof(List<,>) },
+		{ (SystemUnsafe, nameof(ListHashSet<,>) + "Raw"), typeof(ListHashSet<,>) },
+		{ (SystemUnsafe, "#Random#"), typeof(Random) },
+		{ (SystemUnsafe, nameof(SortedSet<,>) + "Raw"), typeof(SortedSet<,>) },
+		{ (SystemUnsafe, nameof(TreeHashSet<,>) + "Raw"), typeof(TreeHashSet<,>) },
 	};
 
 	/// <summary>
@@ -469,19 +554,22 @@ public class BuiltInMemberCollections
 			([], "IUnsignedIntegerNumber"), (ExtraTypesT, typeof(IUnsignedNumber<>))
 		},
 		{
+			(SystemName, nameof(ICloneable)), (NoExtraTypes, typeof(ICloneable))
+		},
+		{
 			(SystemName, nameof(IDisposable)), (NoExtraTypes, typeof(IDisposable))
 		},
 		{
-			(SystemCollections, nameof(ICollection)), (ExtraTypesT, typeof(ICollection<>))
+			(SystemCollections, nameof(ICollection<>)), (ExtraTypesT, typeof(ICollection<>))
 		},
 		{
-			(SystemCollections, "ICollectionRaw"), (NoExtraTypes, typeof(System.Collections.ICollection))
+			(SystemCollections, "ICollectionRaw"), (NoExtraTypes, typeof(ICollection))
 		},
 		{
-			(SystemCollections, "IComparer"), (ExtraTypesT, typeof(G.IComparer<>))
+			(SystemCollections, nameof(G.IComparer<>)), (ExtraTypesT, typeof(G.IComparer<>))
 		},
 		{
-			(SystemCollections, nameof(IDictionary)), (["TKey", "TValue"], typeof(G.IDictionary<,>))
+			(SystemCollections, nameof(G.IDictionary<,>)), (["TKey", "TValue"], typeof(G.IDictionary<,>))
 		},
 		{
 			(SystemCollections, "IDictionaryRaw"), (NoExtraTypes, typeof(System.Collections.IDictionary))
@@ -493,19 +581,40 @@ public class BuiltInMemberCollections
 			(SystemCollections, "IEnumerableRaw"), (NoExtraTypes, typeof(System.Collections.IEnumerable))
 		},
 		{
-			(SystemCollections, "IEqualityComparer"), (ExtraTypesT, typeof(G.IEqualityComparer<>))
+			(SystemCollections, nameof(G.IEqualityComparer<>)), (ExtraTypesT, typeof(G.IEqualityComparer<>))
 		},
 		{
-			(SystemCollections, nameof(IList)), (ExtraTypesT, typeof(IList<>))
+			(SystemCollections, nameof(IList<>)), (ExtraTypesT, typeof(IList<>))
 		},
 		{
-			(SystemCollections, "IListRaw"), (NoExtraTypes, typeof(G.IList<>))
+			(SystemCollections, "IListRaw"), (NoExtraTypes, typeof(IList))
+		},
+		{
+			(SystemCollections, nameof(IReadOnlyCollection<>)), (ExtraTypesT, typeof(IReadOnlyCollection<>))
 		},
 		{
 			(SystemCollections, nameof(IReadOnlyList<>)), (ExtraTypesT, typeof(IReadOnlyList<>))
 		},
 		{
-			(SystemCollections, "IReadOnlyListRaw"), (NoExtraTypes, typeof(G.IReadOnlyList<>))
+			(SystemCollections, nameof(G.ISet<>)), (ExtraTypesT, typeof(G.ISet<>))
+		},
+		{
+			(SystemUnsafe, nameof(ICollection)), (ExtraTypesT, typeof(G.ICollection<>))
+		},
+		{
+			(SystemUnsafe, "ICollectionRaw"), (NoExtraTypes, typeof(System.Collections.ICollection))
+		},
+		{
+			(SystemUnsafe, nameof(G.IList<>)), (ExtraTypesT, typeof(G.IList<>))
+		},
+		{
+			(SystemUnsafe, "IListRaw"), (NoExtraTypes, typeof(System.Collections.IList))
+		},
+		{
+			(SystemUnsafe, "IReadOnlyCollection"), (ExtraTypesT, typeof(G.IReadOnlyCollection<>))
+		},
+		{
+			(SystemUnsafe, "IReadOnlyList"), (NoExtraTypes, typeof(G.IReadOnlyList<>))
 		},
 	}.ToImmutableSortedDictionary();
 
@@ -1333,18 +1442,20 @@ public class BuiltInMemberCollections
 			Directory.Delete(extractDir, true);
 		var source = new PackageSource("https://api.nuget.org/v3/index.json");
 		var sourceRepository = new SourceRepository(source, Repository.Provider.GetCoreV3());
-		var metadataResource = await sourceRepository.GetResourceAsync<PackageMetadataResource>();
+		var metadataResource = await sourceRepository.GetResourceAsync<PackageMetadataResource>()
+			?? throw new NonExistentPackageException();
 		var metadata = await metadataResource.GetMetadataAsync(packageId, includePrerelease: false, includeUnlisted: false,
 			new(), new NullLogger(), CancellationToken.None);
 		var maxVersion = metadata.Max(x => x.Identity.Version);
 		var packageIdentity = metadata.FindAll(x => x.Identity.Version == maxVersion).Convert(x => x.Identity).FirstOrDefault()
 			?? throw new NonExistentPackageException();
-		var downloadResource = await sourceRepository.GetResourceAsync<DownloadResource>();
+		var downloadResource = await sourceRepository.GetResourceAsync<DownloadResource>()
+			?? throw new NonExistentPackageException();
 		var downloadResult = await downloadResource.GetDownloadResourceResultAsync(packageIdentity,
 			new PackageDownloadContext(new SourceCacheContext()), downloadDir, new NullLogger(), CancellationToken.None);
 		if (downloadResult.Status != DownloadResourceResultStatus.Available)
 			throw new NonExistentPackageException();
-		await VerifyPackageSignature(downloadResult.PackageStream);
+		await VerifyPackageSignature(downloadResult.PackageStream ?? throw new NonExistentPackageException());
 		var nupkgStream = downloadResult.PackageStream;
 		Directory.CreateDirectory(extractDir);
 		await ZipFile.ExtractToDirectoryAsync(nupkgStream, extractDir, true);

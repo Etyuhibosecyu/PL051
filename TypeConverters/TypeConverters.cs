@@ -514,14 +514,15 @@ public static class TypeConverters
 		if (originalType.Name.Equals(pattern.ExtraType.Name))
 			return pattern.ExtraType.IsGenericMethodParameter || pattern.ExtraType.IsGenericParameter
 				? pattern.TypeToInsert : pattern.ExtraType;
+		var genericArguments = originalType.GetGenericArguments();
+		if (genericArguments.Length == 0)
+			return originalType;
+		else if (originalType.IsSZArray)
+			return originalType.GetElementType()!.GetGenericTypeDefinition()
+				.MakeGenericType([.. genericArguments.Convert(x => ReplaceExtraNetType(x, pattern))]).MakeArrayType();
 		else
-		{
-			var genericArguments = originalType.GetGenericArguments();
-			if (genericArguments.Length == 0)
-				return originalType;
 			return originalType.GetGenericTypeDefinition().MakeGenericType([.. genericArguments.Convert(x =>
 				ReplaceExtraNetType(x, pattern))]);
-		}
 	}
 
 	public static NStarType ReplaceExtraType(NStarType originalType, (String ExtraType, NStarType TypeToInsert) pattern)
@@ -542,7 +543,7 @@ public static class TypeConverters
 		}
 	}
 
-	public static Type TypeMapping(BuiltInMemberCollections C, NStarType NStarType)
+	public static Type TypeMapping(this BuiltInMemberCollections C, NStarType NStarType)
 	{
 		if (TypeEqualsToPrimitive(NStarType, "list", false))
 		{
@@ -621,7 +622,7 @@ public static class TypeConverters
 					[], out var errors);
 				if (assembly is null || errors != "Compilation done without any error.\r\n")
 					throw new InvalidOperationException();
-				return memoizedExtraTypes[block.Name] = assembly.DefinedTypes.First().GetGenericArguments().First();
+				return memoizedExtraTypes[block.Name] = assembly.DefinedTypes.First().GetGenericArguments()[0];
 			}
 			else
 				throw new InvalidOperationException();
@@ -709,7 +710,7 @@ public static class TypeConverters
 		List<Type> innerTypes = [];
 		foreach (var genericArgument in netType.GenericTypeArguments)
 		{
-			if ((foundIndex = genericArguments.IndexOf(genericArgument)) < 0)
+			if ((foundIndex = genericArguments.FindIndex(x => genericArgument.IsAssignableFrom(x))) < 0)
 				continue;
 			innerTypes.Add(netTypes[foundIndex]);
 		}

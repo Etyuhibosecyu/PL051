@@ -1,16 +1,24 @@
-﻿global using NStar.Core;
+﻿global using Newtonsoft.Json;
+global using Nito.AsyncEx;
+global using NStar.Core;
 global using NStar.Dictionaries;
 global using NStar.EasyEvalLib;
 global using NStar.ExtLinq;
 global using NStar.MathLib;
 global using NStar.MathLib.Extras;
 global using NStar.Mpir;
+global using RedStarMath;
 global using System;
 global using System.Collections.Immutable;
 global using System.Diagnostics;
 global using System.Diagnostics.CodeAnalysis;
 global using System.Globalization;
 global using System.IO;
+global using System.Reflection;
+global using System.Runtime.CompilerServices;
+global using System.Text;
+global using System.Text.RegularExpressions;
+global using System.Threading.Tasks;
 global using static NStar.Core.Extents;
 global using static PL051.NStar.BuiltInMemberCollections;
 global using static PL051.NStar.MemberConverters;
@@ -21,14 +29,7 @@ global using static PL051.NStar.TypeConverters;
 global using static System.Math;
 global using G = System.Collections.Generic;
 global using String = NStar.Core.String;
-using Newtonsoft.Json;
-using Nito.AsyncEx;
-using RedStarMath;
 using System.Numerics;
-using System.Reflection;
-using System.Text;
-using System.Text.RegularExpressions;
-using System.Threading.Tasks;
 
 namespace PL051.NStar;
 
@@ -184,6 +185,28 @@ public sealed partial class SemanticTree
 	}
 
 	private delegate String ParseActionDelegate(TreeBranch branch, out List<String>? errors);
+#pragma warning disable IDE0079 // Удалить ненужное подавление
+#pragma warning disable S107
+#pragma warning disable S127
+#pragma warning disable S1121
+#pragma warning disable S3358
+#pragma warning restore IDE0079 // Удалить ненужное подавление
+
+	private bool AreAllTypesNotAbstract(List<NStarType> types)
+	{
+		foreach (var type in types)
+		{
+			if (C.UserDefinedTypes.TryGetValue(SplitType(type.MainType), out var baseType))
+			{
+				if ((baseType.Attributes & TypeAttributes.Delegate)
+					is not (TypeAttributes.Abstract or TypeAttributes.Interface))
+					return true;
+			}
+			else if (C.TypeExists(SplitType(type.MainType), out var baseNetType) && !baseNetType.IsAbstract)
+				return true;
+		}
+		return false;
+	}
 
 	private String Assignment(TreeBranch branch, List<String> subbranchValues, ref List<String>? errors, int i)
 	{
@@ -209,13 +232,14 @@ public sealed partial class SemanticTree
 			DestNStarType = NullType;
 		var powWarning = false;
 		if (branch[i].Name == "pow="
-			&& TypesAreCompatible(branch, ref errors, DestNStarType, LongLongType, out powWarning, subbranchValues[^2], out _, out _)
+			&& TypesAreCompatible(branch, ref errors, DestNStarType, LongLongType,
+			out powWarning, subbranchValues[^2], out _, out _)
 			&& !powWarning && TypesAreCompatible(branch, ref errors, SrcNStarType, IntType, out powWarning, subbranchValues[^2],
 			out var adaptedSource, out _) && !powWarning && adaptedSource is not null)
 			subbranchValues[^2] = ((String)"(").AddRange(subbranchValues[^1]).AddRange(").").AddRange(nameof(MpzT.One.Power))
 				.Add('(').AddRange(adaptedSource).Add(')');
-		else if (branch[i].Name == "pow=" && TypesAreCompatible(branch, ref errors, DestNStarType, RealType, out powWarning, subbranchValues[^2],
-			out adaptedSource, out _) && adaptedSource is not null
+		else if (branch[i].Name == "pow=" && TypesAreCompatible(branch, ref errors, DestNStarType, RealType,
+			out powWarning, subbranchValues[^2], out adaptedSource, out _) && adaptedSource is not null
 			&& TypesAreCompatible(branch, ref errors, SrcNStarType, RealType, out powWarning, subbranchValues[^2],
 			out adaptedSource, out _) && adaptedSource is not null)
 		{
@@ -351,7 +375,8 @@ public sealed partial class SemanticTree
 		if (branch[i - 1].Extra is not NStarType RightNStarType)
 			RightNStarType = NullType;
 		if (branch[i].Name.AsSpan() is "<<" or ">>" or "<<<" or ">>>"
-			&& (!TypesAreCompatible(branch, ref errors, RightNStarType, IntType, out var warning, subbranchValues[^1], out _, out _) || warning))
+			&& (!TypesAreCompatible(branch, ref errors, RightNStarType, IntType,
+			out var warning, subbranchValues[^1], out _, out _) || warning))
 		{
 			var otherPos = branch[i].Pos;
 			GenerateMessage(ref errors, 0x4081, otherPos, branch[i].Name);
@@ -359,7 +384,8 @@ public sealed partial class SemanticTree
 			return DefaultNull;
 		}
 		else if (branch[i].Name.AsSpan() is "<<<" or ">>>"
-			&& (!TypesAreCompatible(branch, ref errors, LeftNStarType, LongLongType, out warning, subbranchValues[^1], out _, out _) || warning))
+			&& (!TypesAreCompatible(branch, ref errors, LeftNStarType, LongLongType,
+			out warning, subbranchValues[^1], out _, out _) || warning))
 		{
 			var otherPos = branch[i].Pos;
 			GenerateMessage(ref errors, 0x4083, otherPos, branch[i].Name);
@@ -453,7 +479,8 @@ public sealed partial class SemanticTree
 				RightNStarType = LeftNStarType;
 				subbranchValues[^1].Replace(destExpr);
 			}
-			else if (TypesAreCompatible(branch, ref errors, LeftNStarType, RightNStarType, out warning, subbranchValues[^2], out destExpr, out _)
+			else if (TypesAreCompatible(branch, ref errors, LeftNStarType, RightNStarType,
+				out warning, subbranchValues[^2], out destExpr, out _)
 				&& !warning && destExpr is not null)
 			{
 				LeftNStarType = RightNStarType;
@@ -608,8 +635,6 @@ public sealed partial class SemanticTree
 				GenerateMessage(ref errors, 0x9013, otherPos, "out");
 				return CallState.Success;
 			}
-#pragma warning disable IDE0079 // Удалить ненужное подавление
-#pragma warning disable S1121
 			else if (!(callParameterNStarTypes[0].Length
 				>= Parameters.Count(y => (y.Attributes & ParameterAttributes.Optional) == 0)
 				&& callParameterNStarTypes[0].Combine(Parameters).All((x, i) =>
@@ -684,8 +709,6 @@ public sealed partial class SemanticTree
 			adaptedInnerResults.Combine(fullParameters)
 				.ToList((x, i) => x.Item1 != x.Item2 ? ConversionOverloads.Add((j, i)) : default);
 		}
-#pragma warning restore S1121
-#pragma warning restore IDE0079 // Удалить ненужное подавление
 		AddRange(ref errors, innerErrors);
 		var thresholdIndexes = callIndexes.IndexesOfMax();
 		var incompatibleLength = IncompatibleOverloads.Length;
@@ -809,7 +832,9 @@ public sealed partial class SemanticTree
 		}
 		String result = [];
 		var (Restrictions, Attributes, BaseTypes, _) = C.UserDefinedTypes[(branch.Container, name)];
-		var BaseType = BaseTypes[0];
+		if ((Attributes & TypeAttributes.Delegate) != TypeAttributes.Interface && !AreAllTypesNotAbstract(BaseTypes)
+			&& !ImplementsAllAbstractMembers(branch, ref errors))
+			return [];
 		if ((Attributes & TypeAttributes.Private) != 0)
 			result.AddRange(Private);
 		if ((Attributes & TypeAttributes.Protected) != 0)
@@ -857,10 +882,13 @@ public sealed partial class SemanticTree
 		if (!@static)
 		{
 			result.AddRange(" : ");
-			if (TypeIsPrimitive(BaseType.MainType))
-				result.AddRange(nameof(IClass));
-			else
-				result.AddRange(Type(ref BaseType, branch[0], ref errors));
+			for (var i = 0; i < BaseTypes.Length; i++)
+			{
+				var BaseType = BaseTypes[i];
+				if (!TypeIsPrimitive(BaseType.MainType))
+					result.AddRange(Type(ref BaseType, branch[0], ref errors)).AddRange(", ");
+			}
+			result.AddRange(nameof(IClass));
 		}
 		result.AddRange(whereResult);
 		result.Add('{');
@@ -884,7 +912,7 @@ public sealed partial class SemanticTree
 			foreach (var property in properties)
 				PropertiesConstructor(branch[^1], paramsResult, baseResult, property, ref errors);
 			result.AddRange(Public).AddRange(name).Add('(').AddRange(paramsResult);
-			if (!TypeEqualsToPrimitive(BaseType, NullString))
+			if (!TypeEqualsToPrimitive(BaseTypes[0], NullString))
 				result.AddRange(") : base(").AddRange(baseResult);
 			result.AddRange("){}");
 		}
@@ -905,7 +933,7 @@ public sealed partial class SemanticTree
 		}
 	}
 
-	private void ClassMainToPolymorphClass(TreeBranch branch, ref List<String>? errors, NStarType DictionaryNStarType)
+	private void ClassMainToPolymorphClass(TreeBranch branch, NStarType DictionaryNStarType)
 	{
 		var i = 0;
 		if (!(DictionaryNStarType.MainType.Equals(DictionaryBlockStack) && DictionaryNStarType.ExtraTypes.Length == 2
@@ -1039,7 +1067,8 @@ public sealed partial class SemanticTree
 				ConstantValue);
 				return [];
 			}
-			else if (!TypesAreCompatible(branch, ref errors, ValueNStarType, NStarType, out var warning, expr, out _, out var extraMessage)
+			else if (!TypesAreCompatible(branch, ref errors, ValueNStarType, NStarType,
+				out var warning, expr, out _, out var extraMessage)
 				|| warning)
 			{
 				GenerateMessage(ref errors, 0x4014, branch[^1].Pos, extraMessage!, ValueNStarType, NStarType,
@@ -1133,7 +1162,8 @@ public sealed partial class SemanticTree
 		result.AddRange(Parameters(branch[^1], parameterTypes, parameterTypes.ToArray(x => x.Name), out var parametersErrors));
 		AddRange(ref errors, parametersErrors);
 		parsingFunctions.Add((branch.Container, nameof(Constructor),
-			new([], [], new(branch.Container, []), FunctionAttributes.None, parameterTypes, null)));
+			new([], [], new(branch.Container, []), FunctionAttributes.None, parameterTypes,
+			new("type", 0, []) { Extra = new NStarType(branch.Container, NoBranches) })));
 		result.AddRange("){");
 		if (branch[^1].Name == "Main")
 		{
@@ -1329,7 +1359,8 @@ public sealed partial class SemanticTree
 	}
 
 	private static UserDefinedMethodOverload ConstructorToFunction(TreeBranch branch, ConstructorOverload x) =>
-		new([], [], new(branch.Container, []), FunctionAttributes.None, x.Parameters, x.Location);
+		new([], [], new(branch.Container, []), FunctionAttributes.None, x.Parameters, x.Location
+			?? new("type", 0, []) { Extra = new NStarType(branch.Container, NoBranches) });
 
 	private static bool ContainsDeclarations(TreeBranch branch)
 	{
@@ -1464,20 +1495,20 @@ public sealed partial class SemanticTree
 			}
 			if (NStarType.MainType.Equals(DictionaryBlockStack) && branch.Parent[0].Name == nameof(List)
 				&& branch.Parent[0].Length == 1 && branch.Parent[0][0].Name == ClassMain)
-				ClassMainToPolymorphClass(branch.Parent[0], ref errors, NStarType);
+				ClassMainToPolymorphClass(branch.Parent[0], NStarType);
 			if (NStarType.MainType.Equals(DictionaryBlockStack) && branch.Parent[0].Name == nameof(List)
 				&& branch.Parent[0].Elements.All(x => x.Name == nameof(List) && x.Length == 2)
 				&& branch.Parent[0].Elements.Any(x => x[0].Name.AsSpan() is Pattern or "type" or "Declaration"))
 			{
 				if (NStarType.ExtraTypes[0].Extra is NStarType KeyNStarType
 					&& KeyNStarType.MainType.TryPeek(out var sourceBlock)
-					&& (sourceBlock.BlockType == BlockType.Primitive && sourceBlock.Name.AsSpan() is ByteTypeName or ShortIntTypeName
-					or UnsignedShortIntTypeName or IntTypeName or UnsignedIntTypeName or LongIntTypeName or UnsignedLongIntTypeName
+					&& (sourceBlock.BlockType == BlockType.Primitive
+					&& sourceBlock.Name.AsSpan() is ByteTypeName or ShortIntTypeName or UnsignedShortIntTypeName
+					or IntTypeName or UnsignedIntTypeName or LongIntTypeName or UnsignedLongIntTypeName
 					or RealTypeName or DecimalTypeName or StringTypeName or ObjectTypeName
 					|| sourceBlock.BlockType == BlockType.Class && sourceBlock.Name == "UnsafeString"))
 				{
-					branch[0].Extra = NStarType = new(FuncBlockStack,
-						new([NStarType.ExtraTypes[1], NStarType.ExtraTypes[0]]));
+					branch[0].Extra = NStarType = new(FuncBlockStack, new([NStarType.ExtraTypes[1], NStarType.ExtraTypes[0]]));
 					DictionaryToFunc(branch.Parent[0], ref errors, NStarType);
 					variableNameMapping[^1][varName] = realName = varName;
 				}
@@ -1675,7 +1706,8 @@ public sealed partial class SemanticTree
 		{
 			// Do nothing
 		}
-		else if (parsingFunctions.LastIndexOf((container, nameof(Constructor), constructor)) is var recursionIndex && recursionIndex >= 0)
+		else if (parsingFunctions.LastIndexOf((container, nameof(Constructor), constructor)) is var recursionIndex
+			&& recursionIndex >= 0)
 		{
 			var recursion = parsingFunctions.GetSlice(recursionIndex);
 			List<String> joined;
@@ -1732,7 +1764,7 @@ public sealed partial class SemanticTree
 			unoptimizableFunctions.AddRange(recursion);
 			return;
 		}
-		else if (function.Location is null)
+		else if (function.Location is null || function.Location.Name != nameof(Function))
 			return;
 		ParseAction(function.Location.Name)(function.Location, out var innerErrors);
 		AddRange(ref errors, innerErrors);
@@ -1829,7 +1861,10 @@ public sealed partial class SemanticTree
 				else
 					newTarget = target;
 				newTarget.Add(new(nameof(Assignment), source[i].Pos, source[i].Container) { Extra = ReturnNStarType });
-				TreeBranch @return = new(source[i][0].Name, source[i][0].Pos, source[i].Container) { Extra = source[i][0].Extra };
+				TreeBranch @return = new(source[i][0].Name, source[i][0].Pos, source[i].Container)
+				{
+					Extra = source[i][0].Extra
+				};
 				ProcessInline(source[i][0], @return, true);
 				newTarget[^1].Add(@return);
 				newTarget[^1].Add(new(nameof(Hypername), source[i].Pos, source[i].Container) { Extra = ReturnNStarType });
@@ -2223,6 +2258,8 @@ public sealed partial class SemanticTree
 		if (IsTypeContext(branch) && (Attributes
 			& (FunctionAttributes.Private | FunctionAttributes.Protected | FunctionAttributes.Internal)) == 0)
 			result.AddRange(Public);
+		UserDefinedMethodOverload baseFunction = default;
+		NStarType baseType = default;
 		if ((Attributes & FunctionAttributes.Static) != 0)
 		{
 			cacheResult.AddRange(Static);
@@ -2248,11 +2285,11 @@ public sealed partial class SemanticTree
 			// Do nothing
 		}
 		else if (!(C.UserDefinedTypes.TryGetValue(SplitType(branch.Container), out var userDefinedType)
-			&& !TypeEqualsToPrimitive(userDefinedType.BaseTypes[0], NullString)
-			&& C.UserDefinedFunctionExists(userDefinedType.BaseTypes[0], name,
+			&& userDefinedType.BaseTypes.Any(x => !TypeEqualsToPrimitive(baseType = x, NullString)
+			&& C.UserDefinedFunctionExists(baseType, name,
 			Parameters.ToList(x => x.Type), [], out var baseFunctions) && baseFunctions.Length != 0
 			&& CreateVar(baseFunctions.Find(x => (Parameters, x.Parameters).Combine().All(y =>
-			y.Item1.Type.Equals(y.Item2.Type))), out var baseFunction) != default))
+			y.Item1.Type.Equals(y.Item2.Type))), out baseFunction) != default)))
 			result.AddRange((userDefinedType.Attributes & TypeAttributes.Static) == TypeAttributes.Sealed
 				|| (Attributes & (FunctionAttributes.Private | FunctionAttributes.Protected | FunctionAttributes.Internal))
 				== FunctionAttributes.Private ? "" : Virtual);
@@ -2266,7 +2303,8 @@ public sealed partial class SemanticTree
 			== (x.Item2.Attributes & (ParameterAttributes.Ref | ParameterAttributes.Out)))
 			&& (Attributes & FunctionAttributes.New) != FunctionAttributes.New
 			&& (baseFunction.Attributes & FunctionAttributes.New) != FunctionAttributes.Sealed)
-			result.AddRange("override ");
+			result.AddRange(baseType.MainType.TryPeek(out block) && block.BlockType == BlockType.Interface
+				? "" : "override ");
 		else
 		{
 			if ((Attributes & FunctionAttributes.New) != FunctionAttributes.New)
@@ -2305,7 +2343,7 @@ public sealed partial class SemanticTree
 		cacheResult.AddRange(" = new();");
 		if ((Attributes & FunctionAttributes.New) == FunctionAttributes.Abstract)
 			return parsedFunctions[(branch.Container, name, index)] = result.Add(';');
-		if (!ReturnNStarType.Equals(NullType) && (Attributes & FunctionAttributes.IO) == 0)
+		if (!ReturnNStarType.Equals(NullType) && IntType.Equals(NullType) && (Attributes & FunctionAttributes.IO) == 0)
 			result.Insert(0, cacheResult);
 		result.Add('{');
 		AddRange(ref errors, parametersErrors);
@@ -2315,7 +2353,7 @@ public sealed partial class SemanticTree
 			var localReturnCachePrefix = returnCachePrefix;
 			variableNameMapping.Add([]);
 			Parameters.ForEach((x, index) => variableNameMapping[^1].Add(x.Name, RealParameterNames[index]));
-			if (!ReturnNStarType.Equals(NullType) && (Attributes & FunctionAttributes.IO) == 0)
+			if (!ReturnNStarType.Equals(NullType) && IntType.Equals(NullType) && (Attributes & FunctionAttributes.IO) == 0)
 			{
 				result.AddRange("if (").AddRange(cacheVarName).Add('.').AddRange(nameof(Interfaces.TryGetValue)).AddRange("((");
 				var callParameters = Parameters.Length == 0 ? False : String.Join(", ", RealParameterNames);
@@ -2480,7 +2518,8 @@ public sealed partial class SemanticTree
 		for (var i = 0; i < innerErrorsLists.Length; i++)
 		{
 			var innerErrors = innerErrorsLists[i];
-			if (subbranchValues[i].AsSpan() is not ("" or "_" or DefaultConst or DefaultNull or DefaultConstEqual or DefaultNullEqual))
+			if (subbranchValues[i].AsSpan()
+				is not ("" or "_" or DefaultConst or DefaultNull or DefaultConstEqual or DefaultNullEqual))
 				AddRange(ref errors, innerErrors);
 		}
 		if (extra is null)
@@ -2787,7 +2826,8 @@ public sealed partial class SemanticTree
 					GenerateMessage(ref errors, 0x4051, branch.Pos);
 					return DefaultNull;
 				}
-				if (branchName.AsSpan() is "ExecuteString" or "Q" && !(branch.Length >= 2 && branch[callIndex].Name == nameof(Call)))
+				if (branchName.AsSpan() is "ExecuteString" or "Q"
+					&& !(branch.Length >= 2 && branch[callIndex].Name == nameof(Call)))
 				{
 					var otherPos = branch.FirstPos;
 					GenerateMessage(ref errors, 0x4020, otherPos, branchName);
@@ -3196,7 +3236,8 @@ public sealed partial class SemanticTree
 					GenerateMessage(ref errors, 0x4051, branch.Pos);
 					return DefaultNull;
 				}
-				if (branchName.AsSpan() is "ExecuteString" or "Q" && !(branch.Length >= 2 && branch[callIndex].Name == nameof(Call)))
+				if (branchName.AsSpan() is "ExecuteString" or "Q"
+					&& !(branch.Length >= 2 && branch[callIndex].Name == nameof(Call)))
 				{
 					var otherPos = branch.FirstPos;
 					GenerateMessage(ref errors, 0x4020, otherPos, branchName);
@@ -3606,6 +3647,7 @@ public sealed partial class SemanticTree
 				var convertedParameters = Call(branch[index], parameters, out innerErrors, out _, extra);
 				result.AddRange(C.FunctionMapping(name, parameterTypes, convertedParameters, typeParametersCache));
 				AddRange(ref errors, innerErrors);
+				ProcessInterface(ref errors, functions);
 			}
 			else
 			{
@@ -3670,6 +3712,7 @@ public sealed partial class SemanticTree
 					UnwrapParameters();
 					var convertedParameters = Call(branch[index], parameters, out innerErrors, out _, extra);
 					result.AddRange(C.FunctionMapping(name, parameterTypes, convertedParameters, typeParametersCache));
+					ProcessInterface(ref errors, functions);
 				}
 				else
 				{
@@ -3696,6 +3739,7 @@ public sealed partial class SemanticTree
 					UnwrapParameters();
 					var convertedParameters = Call(branch[index], parameters.Insert(0, "#"), out innerErrors, out _, extra);
 					result.AddRange(C.FunctionMapping(name, parameterTypes, convertedParameters, typeParametersCache));
+					ProcessExtentInterface(ref errors, functions);
 				}
 				else
 				{
@@ -3734,6 +3778,62 @@ public sealed partial class SemanticTree
 			if (EscapedKeywords.Contains(realName))
 				realName.Insert(0, '@');
 			result.AddRange((index > 1 ? [] : realName.Copy()).AddRange(typeParametersCache).AddRange(callResult));
+		}
+		void ProcessInterface(ref List<String>? errors, UserDefinedMethodOverloads functions)
+		{
+			if (functions[^1].Location.Name == "type" && functions[^1].Location.Extra is NStarType actualContainer
+				&& actualContainer.MainType.TryPeek(out var block) && block.BlockType == BlockType.Interface)
+			{
+				functionAsExtent = true;
+				var toInsert = ((String)"((").AddRange(Type(ref actualContainer, branch[index], ref errors)).Add(')');
+				if (branch.Parent is not null && branch.Parent.Length >= 2 && branch.Parent[^2].Name.AsSpan() is ".")
+					toInsert.Add('#');
+				else
+					toInsert.AddRange("this");
+				toInsert.AddRange(").");
+				result.Insert(0, toInsert);
+			}
+			else if (functions[^1].Location.Name == nameof(Function)
+				&& functions[^1].Location.Container.TryPeek(out block) && block.BlockType == BlockType.Interface)
+			{
+				functionAsExtent = true;
+				var user = processingWay == MethodProcessingWay.User;
+				var derivedType = user ? new(branch.Container, NoBranches) : ContainerNStarType;
+				actualContainer = C.GetBaseTypes(derivedType).Find(Filter);
+				var toInsert = ((String)"((").AddRange(Type(ref actualContainer, branch[index], ref errors)).Add(')');
+				if (branch.Parent is not null && branch.Parent.Length >= 2 && branch.Parent[^2].Name.AsSpan() is ".")
+					toInsert.Add('#');
+				else
+					toInsert.AddRange("this");
+				toInsert.AddRange(").");
+				result.Insert(0, toInsert);
+				bool Filter(NStarType x) => x.MainType.Equals(functions[^1].Location.Container);
+			}
+		}
+		void ProcessExtentInterface(ref List<String>? errors, UserDefinedMethodOverloads functions)
+		{
+			if (functions[^1].Location.Name == "type" && functions[^1].Location.Extra is NStarType actualContainer
+				&& actualContainer.MainType.TryPeek(out var block) && block.BlockType == BlockType.Interface)
+			{
+				functionAsExtent = true;
+				var toInsert = ((String)"((").AddRange(Type(ref actualContainer, branch[index], ref errors)).Add(')');
+				toInsert.AddRange(")this).");
+				result.Insert(0, toInsert);
+			}
+			else if (functions[^1].Location.Name == nameof(Function)
+				&& functions[^1].Location.Container.TryPeek(out block) && block.BlockType == BlockType.Interface)
+			{
+				functionAsExtent = true;
+				if (!CheckContainer(branch.Container, x => C.UserDefinedTypes.ContainsKey(SplitType(x)),
+					out var matchingContainer))
+					throw new InvalidOperationException();
+				NStarType derivedType = new(matchingContainer, NoBranches);
+				actualContainer = C.GetBaseTypes(derivedType).Find(Filter);
+				var toInsert = ((String)"((").AddRange(Type(ref actualContainer, branch[index], ref errors));
+				toInsert.AddRange(")this).");
+				result.Insert(0, toInsert);
+				bool Filter(NStarType x) => x.MainType.Equals(functions[^1].Location.Container);
+			}
 		}
 	}
 
@@ -3870,10 +3970,7 @@ public sealed partial class SemanticTree
 		{
 			var otherPos = branch.FirstPos;
 			GenerateMessage(ref errors, 0x4090, otherPos);
-			branch.Parent![branch.Parent.Elements.IndexOf(branch)] = new(NullString, branch.Pos, branch.EndPos, branch.Container)
-			{
-				Extra = NullType
-			};
+			branch.Replace(new(NullString, branch.Pos, branch.EndPos, branch.Container) { Extra = NullType });
 			result.Replace("_");
 			return default!;
 		}
@@ -3885,10 +3982,7 @@ public sealed partial class SemanticTree
 		{
 			var otherPos = branch.FirstPos;
 			GenerateMessage(ref errors, 0x4094, otherPos, NStarType, OuterNStarType2);
-			branch.Parent![branch.Parent.Elements.IndexOf(branch)] = new(NullString, branch.Pos, branch.EndPos, branch.Container)
-			{
-				Extra = NullType
-			};
+			branch.Replace(new(NullString, branch.Pos, branch.EndPos, branch.Container) { Extra = NullType });
 			result.Replace("_");
 			return default!;
 		}
@@ -3970,6 +4064,175 @@ public sealed partial class SemanticTree
 		return (true, result);
 	}
 
+	private bool ImplementsAllAbstractMembers(TreeBranch branch, ref List<String>? errors)
+	{
+#pragma warning disable IDE0079 // Удалить ненужное подавление
+#pragma warning disable S3267
+		var result = true;
+		var name = branch[0].Name;
+		var Attributes = C.UserDefinedTypes[(branch.Container, name)].Attributes;
+		BlockStack container = new([.. branch.Container, new(BlockType.Class, name, 1)]);
+		UserDefinedTypeProperties implementedProperties = [];
+		ListHashSet<(String, UserDefinedMethodOverload)> implementedMethods = [];
+		String wrongMember = default!;
+		List<String>? innerErrors = null;
+		var baseTypes = C.GetBaseTypes(new(container, NoBranches));
+		Type? baseNetType;
+		foreach (var type in baseTypes)
+		{
+			if (C.UserDefinedTypes.TryGetValue(SplitType(type.MainType), out var typeInfo))
+				UserDefined(type, typeInfo);
+			if (!C.TypeExists(SplitType(type.MainType), out baseNetType))
+				continue;
+			if (!baseNetType.IsAbstract)
+			{
+				if (C.UserDefinedProperties.TryGetValue(type.MainType, out var properties))
+					implementedProperties.UnionWith(properties);
+				if (C.UserDefinedMethods.TryGetValue(type.MainType, out var methods))
+					implementedMethods.AddRange(methods.ConvertAndJoin(x => x.Value.Convert(y => (x.Key, y))));
+				continue;
+			}
+			var baseNetMethods = baseNetType.GetMethods();
+			var baseNetProperties = baseNetType.GetProperties();
+			if (baseNetProperties.Length != 0)
+				foreach (var x in baseNetProperties)
+					NetPropertyImplemented(x);
+			if (baseNetMethods.Length != 0)
+				foreach (var x in baseNetMethods)
+					NetMethodImplemented(x, type);
+		}
+		if (!result)
+			AddRange(ref errors, innerErrors ?? throw new InvalidOperationException());
+		return result;
+		void UserDefined(NStarType type, UserDefinedType typeInfo)
+		{
+			if ((typeInfo.Attributes & TypeAttributes.Delegate) is not (TypeAttributes.Abstract or TypeAttributes.Interface))
+			{
+				if (C.UserDefinedProperties.TryGetValue(type.MainType, out var properties))
+					implementedProperties.UnionWith(properties);
+				if (C.UserDefinedMethods.TryGetValue(type.MainType, out var methods))
+					implementedMethods.AddRange(methods.ConvertAndJoin(x => x.Value.Convert(y => (x.Key, y))));
+				return;
+			}
+			if ((Attributes & TypeAttributes.Delegate) == TypeAttributes.Abstract
+				&& (typeInfo.Attributes & TypeAttributes.Delegate) == TypeAttributes.Abstract)
+				return;
+			if (C.UserDefinedProperties.TryGetValue(type.MainType, out var baseProperties) && baseProperties.Length != 0)
+				baseProperties.ForEach(UserPropertyImplemented);
+			if (C.UserDefinedMethods.TryGetValue(type.MainType, out var baseMethods) && baseMethods.Length != 0)
+				baseMethods.ForEach(UserMethodImplemented);
+		}
+		void UserPropertyImplemented(G.KeyValuePair<String, UserDefinedProperty> baseProperty)
+		{
+			if ((baseProperty.Value.Attributes & PropertyAttributes.New) != PropertyAttributes.Abstract)
+				return;
+			wrongMember = baseProperty.Key;
+			if (!C.UserDefinedProperties.TryGetValue(container, out var properties))
+				properties = [];
+			if (implementedProperties.UnionWith(properties).TryGetValue(wrongMember, out var property)
+				&& (property.Attributes & PropertyAttributes.Signature)
+				== (baseProperty.Value.Attributes & PropertyAttributes.Signature)
+				&& (property.Attributes & PropertyAttributes.New) != PropertyAttributes.Abstract)
+				return;
+			Fail();
+		}
+		void UserMethodImplemented(G.KeyValuePair<String, UserDefinedMethodOverloads> baseOverloads)
+		{
+			wrongMember = baseOverloads.Key;
+			if (!C.UserDefinedMethods.TryGetValue(container, out var methods)
+				|| !methods.TryGetValue(wrongMember, out var overloads))
+				overloads = [];
+			implementedMethods.AddRange(overloads.Convert(x => (wrongMember, x)));
+			foreach (var x in baseOverloads.Value)
+				BaseMethodImplemented(x);
+		}
+		void BaseMethodImplemented(UserDefinedMethodOverload baseMethod)
+		{
+			if ((baseMethod.Attributes & FunctionAttributes.New) != FunctionAttributes.Abstract)
+				return;
+			foreach (var x in implementedMethods)
+				if (MatchesSignature(x, baseMethod))
+					return;
+			Fail();
+		}
+		bool MatchesSignature((String, UserDefinedMethodOverload) method, UserDefinedMethodOverload baseMethod)
+		{
+			if (method.Item1 != wrongMember || method.Item2.Parameters.Length != baseMethod.Parameters.Length)
+				return false;
+			if ((method.Item2.Attributes & FunctionAttributes.Signature)
+				!= (baseMethod.Attributes & FunctionAttributes.Signature))
+				return false;
+			if (!method.Item2.ReturnNStarType.Equals(baseMethod.ReturnNStarType)
+				&& (!method.Item2.ReturnNStarType.MainType.TryPeek(out var block) || block.BlockType != BlockType.Extra
+				|| !baseMethod.ReturnNStarType.MainType.TryPeek(out block) || block.BlockType != BlockType.Extra))
+				return false;
+			foreach (var x in method.Item2.Parameters.Combine(baseMethod.Parameters))
+			{
+				if (x.Item1.Type.Equals(x.Item2.Type))
+					continue;
+				if (x.Item1.Type.MainType.TryPeek(out block) && block.BlockType == BlockType.Extra
+					&& x.Item2.Type.MainType.TryPeek(out block) && block.BlockType == BlockType.Extra)
+					continue;
+				return false;
+			}
+			if ((method.Item2.Attributes & FunctionAttributes.New) == FunctionAttributes.Abstract)
+				return false;
+			return true;
+		}
+		void NetPropertyImplemented(PropertyInfo baseProperty)
+		{
+			if (baseProperty.Name == "Item")
+				return;
+			wrongMember = baseProperty.Name;
+			if (!C.UserDefinedProperties.TryGetValue(container, out var properties))
+				properties = [];
+			if (!((baseProperty.GetMethod?.IsAbstract ?? false) || (baseProperty.SetMethod?.IsAbstract ?? false))
+				|| implementedProperties.UnionWith(properties).TryGetValue(wrongMember, out var property)
+				&& (property.Attributes & PropertyAttributes.New) != PropertyAttributes.Abstract)
+				return;
+			Fail();
+		}
+		void NetMethodImplemented(MethodInfo baseMethod, NStarType type)
+		{
+			if (baseMethod.Name.StartsWith("get_") || baseMethod.Name.StartsWith("set_"))
+				return;
+			wrongMember = baseMethod.Name;
+			if (!C.UserDefinedMethods.TryGetValue(container, out var methods)
+				|| !methods.TryGetValue(wrongMember, out var overloads))
+				overloads = [];
+			implementedMethods.AddRange(overloads.Convert(x => (wrongMember, x)));
+			if (!baseMethod.IsAbstract)
+				return;
+			if (!C.MethodExists(type, wrongMember, [], [], out var functions))
+			{
+				Fail();
+				return;
+			}
+			foreach (var x in implementedMethods)
+				if (NetMethodImplementedInternal(x, functions))
+					return;
+			Fail();
+		}
+		bool NetMethodImplementedInternal((String, UserDefinedMethodOverload) method, UserDefinedMethodOverloads functions)
+		{
+			if (method.Item1 != wrongMember)
+				return false;
+			if ((method.Item2.Attributes & FunctionAttributes.New) == FunctionAttributes.Abstract)
+				return false;
+			for (var i = 0; i < functions.Length; i++)
+				if (MatchesSignature(method, functions[i]))
+					return true;
+			return false;
+		}
+		void Fail()
+		{
+			GenerateMessage(ref innerErrors, 0x4072, branch.Pos, new NStarType(container, NoBranches), wrongMember);
+			result = false;
+		}
+#pragma warning restore S3267
+#pragma warning restore IDE0079 // Удалить ненужное подавление
+	}
+
 	private bool ImplicitConstructor(TreeBranch branch, ref List<String>? errors, List<NStarType> parameterTypes, bool prepass)
 	{
 		if (branch.Extra is NStarType NStarType)
@@ -3999,7 +4262,8 @@ public sealed partial class SemanticTree
 				};
 				return false;
 			}
-			else if (block.BlockType == BlockType.Primitive && block.Name == ObjectTypeName || block.BlockType == BlockType.Interface
+			else if (block.BlockType == BlockType.Primitive && block.Name == ObjectTypeName
+				|| block.BlockType == BlockType.Interface
 				|| block.BlockType is BlockType.Class && C.TypeExists(split, out netType)
 				&& netType.IsAbstract || C.UserDefinedTypes.TryGetValue(split, out userDefinedType)
 				&& (userDefinedType.Attributes & TypeAttributes.Static) == TypeAttributes.Abstract)
@@ -4728,7 +4992,6 @@ public sealed partial class SemanticTree
 			branch.Extra = NullType;
 			return DefaultNull;
 		}
-
 		String LambdaUndeterminedType(TreeBranch branch, ref List<String>? errors, String result, int otherPos)
 		{
 			Debug.Assert(branch.Parent is not null);
@@ -4804,7 +5067,7 @@ public sealed partial class SemanticTree
 				| (parsingFunctions.Length == 0 || (parsingFunctions[^1].Value.Attributes & FunctionAttributes.IO) != 0
 				? FunctionAttributes.IO : 0),
 				[.. parameterTypes.Convert((x, index) => new ExtendedMethodParameter(x, parameterNames[index],
-				ParameterAttributes.None, []))], null)));
+				ParameterAttributes.None, []))], new("type", 0, []) { Extra = new NStarType(branch.Container, NoBranches) })));
 			result = LambdaClosing(branch, ref errors, result, parameterBranches);
 			parsingFunctions.RemoveAt(^1);
 			variableNameMapping.RemoveAt(^1);
@@ -5160,8 +5423,8 @@ public sealed partial class SemanticTree
 				else if (TypesAreCompatible(branch, ref errors, ReturnNStarType, extraToReturn.Value,
 					out var warning, parsed, out var destExpr, out _) && !warning && destExpr is not null)
 					parsed = destExpr;
-				else if (!initialExtra && TypesAreCompatible(branch, ref errors, extraToReturn.Value, ReturnNStarType, out warning,
-					parsed.Copy(), out destExpr, out _) && !warning && destExpr == parsed)
+				else if (!initialExtra && TypesAreCompatible(branch, ref errors, extraToReturn.Value, ReturnNStarType,
+					out warning, parsed.Copy(), out destExpr, out _) && !warning && destExpr == parsed)
 					extraToReturn = ReturnNStarType;
 				else
 				{
@@ -5206,7 +5469,8 @@ public sealed partial class SemanticTree
 					result.Add('{');
 				if (IsNullExpr(parsed))
 					parsed = [];
-				if ((parsed.StartsWith('(') || TryReadValue(parsed, out _))
+				if ((parsed.StartsWith('(') || parsed.Length != 0 && !parsed.ContainsAnyExcluding(AlphanumericCharacters)
+					|| TryReadValue(parsed, out _))
 					&& ExprTypes.Contains(xName) && xName is not (nameof(Assignment) or DeclarationAssignment))
 					parsed.Insert(0, "_ = ");
 				if (xName is nameof(Assignment) or DeclarationAssignment && x.Length >= 3 && x[^2].Length != 0
@@ -5778,32 +6042,25 @@ public sealed partial class SemanticTree
 				&& branch[i - 1][0].Name.AsSpan() is "type" or Pattern)
 				&& branch[i - 1][0].Extra is NStarType SingleNStarType))
 			{
-				var otherPos = branch[i].Pos;
-				GenerateMessage(ref errors, 0x40A1, otherPos, LeftNStarType, RightNStarType);
-				branch.Name = DefaultNull;
-				branch.RemoveEnd(0);
-				branch.Extra = NullType;
-				return DefaultNull;
+				// Go down to reduce the indent count
 			}
 			else if (C.IsEqualOrDerived(SingleNStarType, LeftNStarType))
 				return subbranchValues[^2].Copy().AddRange(" is ").AddRange(subbranchValues[^1]);
 			else if (LeftNStarType.MainType.Equals(RecursiveBlockStack)
 				&& (LeftNStarType.ExtraTypes.Length != 1
 				|| LeftNStarType.ExtraTypes[0].Name == "type" && LeftNStarType.ExtraTypes[0].Extra is NStarType RestrictionType
-				&& TypesAreCompatible(branch, ref errors, SingleNStarType, RestrictionType, out var warning, [], out _, out _) && !warning))
+				&& TypesAreCompatible(branch, ref errors, SingleNStarType, RestrictionType,
+				out var warning, [], out _, out _) && !warning))
 			{
 				var typeName = Type(ref SingleNStarType, branch, ref errors);
 				return subbranchValues[^2].Copy().AddRange(" == typeof(").AddRange(typeName).Add(')');
 			}
-			else
-			{
-				var otherPos = branch[i].Pos;
-				GenerateMessage(ref errors, 0x40A1, otherPos, LeftNStarType, RightNStarType);
-				branch.Name = DefaultNull;
-				branch.RemoveEnd(0);
-				branch.Extra = NullType;
-				return DefaultNull;
-			}
+			var otherPos = branch[i].Pos;
+			GenerateMessage(ref errors, 0x40A1, otherPos, LeftNStarType, RightNStarType);
+			branch.Name = DefaultNull;
+			branch.RemoveEnd(0);
+			branch.Extra = NullType;
+			return DefaultNull;
 		}
 		branch[i].Extra = BoolType;
 		if (subbranchValues[^1] == "_")
@@ -5829,7 +6086,8 @@ public sealed partial class SemanticTree
 				RightNStarType = LeftNStarType;
 				subbranchValues[^1].Replace(destExpr);
 			}
-			else if (TypesAreCompatible(branch, ref errors, LeftNStarType, RightNStarType, out warning, subbranchValues[^2], out destExpr, out _)
+			else if (TypesAreCompatible(branch, ref errors, LeftNStarType, RightNStarType,
+				out warning, subbranchValues[^2], out destExpr, out _)
 				&& !warning && destExpr is not null)
 			{
 				LeftNStarType = RightNStarType;
@@ -5874,7 +6132,8 @@ public sealed partial class SemanticTree
 		if (!(i >= 4 && branch[i - 4].Extra is NStarType PrevNStarType))
 			PrevNStarType = NullType;
 		var isStringLeft = TypeEqualsToPrimitive(LeftNStarType, StringTypeName);
-		var isStringRight = TypeEqualsToPrimitive(RightNStarType, StringTypeName) || TypeEqualsToPrimitive(RightNStarType, CharTypeName);
+		var isStringRight = TypeEqualsToPrimitive(RightNStarType, StringTypeName)
+			|| TypeEqualsToPrimitive(RightNStarType, CharTypeName);
 		var isStringPrev = TypeEqualsToPrimitive(PrevNStarType, StringTypeName);
 		var isNullLeft = TypeEqualsToPrimitive(LeftNStarType, NullString);
 		var isNullRight = TypeEqualsToPrimitive(RightNStarType, NullString);
@@ -6211,7 +6470,8 @@ public sealed partial class SemanticTree
 			&& IsNumeric(leftPrimitiveType = LeftNStarType.MainType.Peek().Name.ToString())
 			&& TypeIsPrimitive(RightNStarType.MainType) && IsNumeric(RightNStarType.MainType.Peek().Name.AsSpan()))
 			|| leftPrimitiveType is LongLongTypeName or UnsignedLongLongTypeName
-			&& (!TypesAreCompatible(branch, ref errors, RightNStarType, IntType, out var warning, subbranchValues[^1], out _, out _) || warning))
+			&& (!TypesAreCompatible(branch, ref errors, RightNStarType, IntType,
+			out var warning, subbranchValues[^1], out _, out _) || warning))
 		{
 			GenerateMessage(ref errors, 0x4006, branch[i].Pos, branch[i].Name,
 				LeftNStarType.ToString(), RightNStarType.ToString());
@@ -6398,6 +6658,8 @@ public sealed partial class SemanticTree
 	private void PropertiesConstructor(TreeBranch branch, String paramsResult, String coreResult,
 		G.KeyValuePair<String, UserDefinedProperty> property, ref List<String>? errors)
 	{
+		if ((property.Value.Attributes & PropertyAttributes.New) == PropertyAttributes.Abstract)
+			return;
 		if (coreResult.Length != 0)
 		{
 			paramsResult.AddRange(", ");
@@ -6479,7 +6741,8 @@ public sealed partial class SemanticTree
 			| PropertyAttributes.Internal | PropertyAttributes.Const | PropertyAttributes.NoSet | PropertyAttributes.SetOnce))
 			&& (Attributes & PropertyAttributes.New) != PropertyAttributes.New
 			&& (baseProperty.Value.Attributes & PropertyAttributes.New) != PropertyAttributes.Sealed)
-			result.AddRange("override ");
+			result.AddRange(userDefinedType.BaseTypes[0].MainType.TryPeek(out block) && block.BlockType == BlockType.Interface
+				? "" : "override ");
 		else
 		{
 			if ((Attributes & PropertyAttributes.New) != PropertyAttributes.New)
@@ -6531,7 +6794,6 @@ public sealed partial class SemanticTree
 			}
 			return result.AddRange("; }");
 		}
-		constructorTop.AddRange(typeName).Add(' ');
 		result.AddRange("; ");
 		if ((Attributes & PropertyAttributes.NoSet) == 0)
 		{
@@ -6541,7 +6803,17 @@ public sealed partial class SemanticTree
 				result.AddRange(Protected);
 			result.AddRange((Attributes & PropertyAttributes.SetOnce) != 0 ? "init" : "set").AddRange("; ");
 		}
-		result.AddRange("} = ");
+		result.Add('}');
+		if ((Attributes & PropertyAttributes.New) == PropertyAttributes.Abstract)
+			return result;
+		if (branch.Container.TryPeek(out var containerBlock) && containerBlock.BlockType == BlockType.Interface)
+		{
+			var otherPos = branch.Pos;
+			GenerateMessage(ref errors, 0x4035, otherPos);
+			return result;
+		}
+		constructorTop.AddRange(typeName).Add(' ');
+		result.AddRange(" = ");
 		if (EscapedKeywords.Contains(name))
 			constructorTop.Add('@');
 		constructorTop.AddRange(altName).AddRange(" = default!");
@@ -6566,7 +6838,8 @@ public sealed partial class SemanticTree
 			ValidateStatic(constructorTop, constructorCore);
 			return result.AddRange(DefaultNull + ';');
 		}
-		else if (!TypesAreCompatible(branch, ref errors, ValueNStarType, NStarType, out var warning, expr, out _, out var extraMessage) || warning)
+		else if (!TypesAreCompatible(branch, ref errors, ValueNStarType, NStarType,
+			out var warning, expr, out _, out var extraMessage) || warning)
 		{
 			GenerateMessage(ref errors, 0x4014, branch[^1].Pos, extraMessage!, ValueNStarType, NStarType,
 				"getting the property default value");
@@ -7004,8 +7277,8 @@ public sealed partial class SemanticTree
 				branch.Extra = NullType;
 				return DefaultNull;
 			}
-			else if (!TypesAreCompatible(branch, ref errors, SrcKeyNStarType, DestKeyNStarType, out var warning, subbranchValues[^2], out _,
-				out var extraMessage) || warning)
+			else if (!TypesAreCompatible(branch, ref errors, SrcKeyNStarType, DestKeyNStarType,
+				out var warning, subbranchValues[^2], out _, out var extraMessage) || warning)
 			{
 				var otherPos = branch[i].Pos;
 				GenerateMessage(ref errors, 0x4014, otherPos, extraMessage!, SrcKeyNStarType, DestKeyNStarType,
@@ -7015,8 +7288,8 @@ public sealed partial class SemanticTree
 				branch.Extra = NullType;
 				return DefaultNull;
 			}
-			else if (!TypesAreCompatible(branch, ref errors, SrcValueNStarType, DestValueNStarType, out warning, subbranchValues[^1], out _,
-				out extraMessage) || warning)
+			else if (!TypesAreCompatible(branch, ref errors, SrcValueNStarType, DestValueNStarType,
+				out warning, subbranchValues[^1], out _, out extraMessage) || warning)
 			{
 				var otherPos = branch[i].Pos;
 				GenerateMessage(ref errors, 0x4014, otherPos, extraMessage!, SrcValueNStarType, DestValueNStarType,
@@ -7073,8 +7346,8 @@ public sealed partial class SemanticTree
 				if (!ReferenceEquals(subbranchValues[^3], destExpr))
 					subbranchValues[^3].Replace(destExpr);
 			}
-			else if (TypesAreCompatible(branch, ref errors, RightNStarType, LeftNStarType, out warning, subbranchValues[^1], out destExpr, out _)
-				&& !warning && destExpr is not null)
+			else if (TypesAreCompatible(branch, ref errors, RightNStarType, LeftNStarType,
+				out warning, subbranchValues[^1], out destExpr, out _) && !warning && destExpr is not null)
 			{
 				branch[i].Extra = ResultNStarType = LeftNStarType;
 				if (!ReferenceEquals(subbranchValues[^1], destExpr))
@@ -7130,15 +7403,15 @@ public sealed partial class SemanticTree
 			if (branch.Parent is not null && branch.Parent.Name == ReturnString && branch.Parent.Parent is not null
 				&& branch.Parent.Parent.Name == nameof(Main) && branch.Parent.Parent.Parent is null)
 				branch[i].Extra = LeftNStarType;
-			else if (TypesAreCompatible(branch, ref errors, LeftNStarType, NStarType3, out var warning, subbranchValues[^3], out var outExpr, out _)
-				&& !warning && outExpr is not null)
+			else if (TypesAreCompatible(branch, ref errors, LeftNStarType, NStarType3,
+				out var warning, subbranchValues[^3], out var outExpr, out _) && !warning && outExpr is not null)
 			{
 				branch[i].Extra = NStarType3;
 				if (!ReferenceEquals(subbranchValues[^3], outExpr))
 					subbranchValues[^3].Replace(outExpr);
 			}
-			else if (TypesAreCompatible(branch, ref errors, NStarType3, LeftNStarType, out warning, subbranchValues[^1], out outExpr, out _)
-				&& !warning && outExpr is not null)
+			else if (TypesAreCompatible(branch, ref errors, NStarType3, LeftNStarType,
+				out warning, subbranchValues[^1], out outExpr, out _) && !warning && outExpr is not null)
 			{
 				branch[i].Extra = LeftNStarType;
 				if (!ReferenceEquals(subbranchValues[^1], outExpr))
@@ -7363,6 +7636,9 @@ public sealed partial class SemanticTree
 				LongRealTypeName => nameof(LongReal),
 				LongDecimalTypeName => nameof(LongDecimal),
 				ComplexTypeName => nameof(RedStarMath.Complex),
+				DeccomplexTypeName => nameof(Deccomplex),
+				LongComplexTypeName => nameof(LongComplex),
+				LongDeccomplexTypeName => nameof(LongDeccomplex),
 				StringTypeName => nameof(String),
 				IndexTypeName => nameof(Index),
 				RangeTypeName => nameof(Range),
@@ -8238,8 +8514,8 @@ public sealed partial class SemanticTree
 				result.AddRange(", ");
 			if (TryReadValue(branch[i].Name, out var value))
 			{
-				if (!TypesAreCompatible(branch, ref errors, value.GetNStarType(), BoolType, out var warning, value.ToString(true, true),
-					out var destExpr, out _) || warning || destExpr is null)
+				if (!TypesAreCompatible(branch, ref errors, value.GetNStarType(), BoolType,
+					out var warning, value.ToString(true, true), out var destExpr, out _) || warning || destExpr is null)
 				{
 					var otherPos = branch[i].Pos;
 					GenerateMessage(ref errors, 0x4084, otherPos);
@@ -8253,8 +8529,8 @@ public sealed partial class SemanticTree
 			{
 				var parsed = ParseAction(branch[i].Name)(branch[i], out var innerErrors);
 				if (branch[i].Extra is not NStarType NStarType
-					|| !TypesAreCompatible(branch, ref errors, NStarType, BoolType, out var warning, parsed, out var destExpr, out _)
-					|| warning || destExpr is null)
+					|| !TypesAreCompatible(branch, ref errors, NStarType, BoolType,
+					out var warning, parsed, out var destExpr, out _) || warning || destExpr is null)
 				{
 					var otherPos = branch[i].Pos;
 					GenerateMessage(ref errors, 0x4084, otherPos);
@@ -8362,35 +8638,40 @@ public sealed partial class SemanticTree
 			errorOccurred = 2;
 	}
 
-	private static String GetSourceCode(String main, String translatedClasses) => ((String)@"using Avalonia;
-using ").AddRange(nameof(Avalonia)).Add('.').AddRange(nameof(Avalonia.Animation)).AddRange(@";
-using ").AddRange(nameof(Avalonia)).Add('.').AddRange(nameof(Avalonia.Controls)).AddRange(@";
-using ").AddRange(nameof(Avalonia)).Add('.').AddRange(nameof(Avalonia.Controls)).Add('.').AddRange(nameof(Avalonia.Controls.ApplicationLifetimes)).AddRange(@";
-using ").AddRange(nameof(Avalonia)).Add('.').AddRange(nameof(Avalonia.Controls)).Add('.').AddRange(nameof(Avalonia.Controls.PanAndZoom)).AddRange(@";
-using ").AddRange(nameof(Avalonia)).Add('.').AddRange(nameof(Avalonia.Controls)).Add('.').AddRange(nameof(Avalonia.Controls.Primitives)).AddRange(@";
-using ").AddRange(nameof(Avalonia)).Add('.').AddRange(nameof(Avalonia.Input)).AddRange(@";
-using ").AddRange(nameof(Avalonia)).Add('.').AddRange(nameof(Avalonia.Interactivity)).AddRange(@";
-using ").AddRange(nameof(Avalonia)).Add('.').AddRange(nameof(Avalonia.Layout)).AddRange(@";
-using ").AddRange(nameof(Avalonia)).Add('.').AddRange(nameof(Avalonia.Markup)).Add('.').AddRange(nameof(Avalonia.Markup.Xaml)).AddRange(@";
-using ").AddRange(nameof(Avalonia)).Add('.').AddRange(nameof(Avalonia.Media)).AddRange(@";
-using ").AddRange(nameof(Avalonia)).Add('.').AddRange(nameof(Avalonia.Media)).Add('.').AddRange(nameof(Avalonia.Media.Imaging)).AddRange(@";
-using ").AddRange(nameof(Avalonia)).Add('.').AddRange(nameof(Avalonia.Threading)).AddRange(@";
+	private static String GetSourceCode(String main, String translatedClasses) => $$""""
+using {{nameof(Avalonia)}};
+using {{nameof(Avalonia)}}.{{nameof(Avalonia.Animation)}};
+using {{nameof(Avalonia)}}.{{nameof(Avalonia.Controls)}};
+using {{nameof(Avalonia)}}.{{nameof(Avalonia.Controls)}}.{{nameof(Avalonia.Controls.ApplicationLifetimes)}};
+using {{nameof(Avalonia)}}.{{nameof(Avalonia.Controls)}}.{{nameof(Avalonia.Controls.PanAndZoom)}};
+using {{nameof(Avalonia)}}.{{nameof(Avalonia.Controls)}}.{{nameof(Avalonia.Controls.Primitives)}};
+using {{nameof(Avalonia)}}.{{nameof(Avalonia.Controls)}}.{{nameof(Avalonia.Controls.Templates)}};
+using {{nameof(Avalonia)}}.{{nameof(Avalonia.Input)}};
+using {{nameof(Avalonia)}}.{{nameof(Avalonia.Interactivity)}};
+using {{nameof(Avalonia)}}.{{nameof(Avalonia.Layout)}};
+using {{nameof(Avalonia)}}.{{nameof(Avalonia.LogicalTree)}};
+using {{nameof(Avalonia)}}.{{nameof(Avalonia.Markup)}}.{{nameof(Avalonia.Markup.Xaml)}};
+using {{nameof(Avalonia)}}.{{nameof(Avalonia.Media)}};
+using {{nameof(Avalonia)}}.{{nameof(Avalonia.Media)}}.{{nameof(Avalonia.Media.Imaging)}};
+using {{nameof(Avalonia)}}.{{nameof(Avalonia.Styling)}};
+using {{nameof(Avalonia)}}.{{nameof(Avalonia.Threading)}};
 using PL051.NStar;
-using ").AddRange(nameof(Nito)).Add('.').AddRange(nameof(Nito.AsyncEx)).AddRange(@";
-using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.BufferLib)).AddRange(@";
-using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.Core)).AddRange(@";
-using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.Dictionaries)).AddRange(@";
-using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.ExtLinq)).AddRange(@";
-using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.MathLib)).AddRange(@";
-using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.MathLib)).Add('.').AddRange(nameof(global::NStar.MathLib.Extras)).AddRange(@";
-using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.Mpir)).AddRange(@";
-using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.RemoveDoubles)).AddRange(@";
-using ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.SumCollections)).AddRange(@";
-using ").AddRange(nameof(ReactiveUI)).AddRange(@";
-using ").AddRange(nameof(ReactiveUI)).Add('.').AddRange(nameof(ReactiveUI.Avalonia)).AddRange(@";
+using {{nameof(Nito)}}.{{nameof(Nito.AsyncEx)}};
+using {{nameof(NStar)}}.{{nameof(global::NStar.BufferLib)}};
+using {{nameof(NStar)}}.{{nameof(global::NStar.Core)}};
+using {{nameof(NStar)}}.{{nameof(global::NStar.Dictionaries)}};
+using {{nameof(NStar)}}.{{nameof(global::NStar.ExtLinq)}};
+using {{nameof(NStar)}}.{{nameof(global::NStar.MathLib)}};
+using {{nameof(NStar)}}.{{nameof(global::NStar.MathLib)}}.{{nameof(global::NStar.MathLib.Extras)}};
+using {{nameof(NStar)}}.{{nameof(global::NStar.Mpir)}};
+using {{nameof(NStar)}}.{{nameof(global::NStar.RemoveDoubles)}};
+using {{nameof(NStar)}}.{{nameof(global::NStar.SumCollections)}};
+using {{nameof(ReactiveUI)}};
+using {{nameof(ReactiveUI)}}.{{nameof(ReactiveUI.Avalonia)}};
 using RedStarMath;
 using System;
 using System.Collections.Specialized;
+using System.ComponentModel;
 using System.Dynamic;
 using System.IO;
 using System.Net;
@@ -8400,95 +8681,94 @@ using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Threading;
-using System.Threading.Tasks;")
-		.AddRange(ImportedNamespaces.Filter(x => x.Length != 0).Convert(x => "using " + x + ";\r\n").ConvertAndJoin(x => x)).AddRange(@"
-using static ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.Core)).Add('.').AddRange(nameof(Extents)).AddRange(@";
-using static ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.EasyEvalLib)).Add('.').AddRange(nameof(EasyEval)).AddRange(@";
-using static ").AddRange(nameof(PL051)).Add('.').AddRange(nameof(NStar)).Add('.').AddRange(nameof(BuiltInMemberCollections)).AddRange(@";
-using static ").AddRange(nameof(PL051)).Add('.').AddRange(nameof(NStar)).Add('.').AddRange(nameof(NStarUtilityFunctions)).AddRange(@";
-using static ").AddRange(nameof(PL051)).Add('.').AddRange(nameof(NStar)).Add('.').AddRange(nameof(MemberConverters)).AddRange(@";
-using static ").AddRange(nameof(PL051)).Add('.').AddRange(nameof(NStar)).Add('.').AddRange(nameof(Quotes)).AddRange(@";
-using static ").AddRange(nameof(PL051)).Add('.').AddRange(nameof(NStar)).Add('.').AddRange(nameof(SemanticTree)).AddRange(@";
-using static ").AddRange(nameof(PL051)).Add('.').AddRange(nameof(NStar)).Add('.').AddRange(nameof(TypeConverters)).AddRange(@";
-using static ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.Mpir)).Add('.').AddRange(nameof(MpzT)).AddRange(@";
-using static ").AddRange(nameof(RedStarMath)).Add('.').AddRange(nameof(RedStarMath.Complex)).AddRange(@";
+using System.Threading.Tasks;
+{{ImportedNamespaces.Filter(x => x.Length != 0).Convert(x => "using " + x + ";\r\n").ConvertAndJoin(x => x).ToNString()}}
+using static {{nameof(NStar)}}.{{nameof(global::NStar.Core)}}.{{nameof(Extents)}};
+using static {{nameof(NStar)}}.{{nameof(global::NStar.EasyEvalLib)}}.{{nameof(EasyEval)}};
+using static {{nameof(PL051)}}.{{nameof(NStar)}}.{{nameof(BuiltInMemberCollections)}};
+using static {{nameof(PL051)}}.{{nameof(NStar)}}.{{nameof(NStarUtilityFunctions)}};
+using static {{nameof(PL051)}}.{{nameof(NStar)}}.{{nameof(MemberConverters)}};
+using static {{nameof(PL051)}}.{{nameof(NStar)}}.{{nameof(Quotes)}};
+using static {{nameof(PL051)}}.{{nameof(NStar)}}.{{nameof(SemanticTree)}};
+using static {{nameof(PL051)}}.{{nameof(NStar)}}.{{nameof(TypeConverters)}};
+using static {{nameof(NStar)}}.{{nameof(global::NStar.Mpir)}}.{{nameof(MpzT)}};
+using static {{nameof(RedStarMath)}}.{{nameof(RedStarMath.Complex)}};
 using static System.Math;
 using G = System.Collections.Generic;
 using Complex = RedStarMath.Complex;
 using Math = RedStarMath.Math;
-using String = ").AddRange(nameof(NStar)).Add('.').AddRange(nameof(global::NStar.Core)).Add('.').AddRange(nameof(String)).AddRange(@";
+using String = {{nameof(NStar)}}.{{nameof(global::NStar.Core)}}.{{nameof(String)}};
 
-").AddRange(translatedClasses).AddRange(@"
+{{translatedClasses}}
 public static class Program
 {
 	public static string[] args = [];
 
-public static async Task<dynamic?> F(params dynamic?[] args)
+	public static async Task<dynamic?> F(params dynamic?[] args)
+	{
+		{{main}}
+		return null;
+	}
+
+	public static void Main(string[] args)
+	{
+		Program.args = args;
+		Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+		BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+		var result = AsyncContext.Run(async () => await F(args));
+		if (result is not null)
+			Console.WriteLine(result);
+	}
+
+	public static AppBuilder BuildAvaloniaApp()
+		=> AppBuilder.Configure<App>()
+		.UsePlatformDetect()
+		.WithInterFont()
+		.LogToTrace()
+		.UseReactiveUI(x => { });
+}
+
+public partial class App : Application
 {
-").AddRange(main).AddRange(""""
+	public override void Initialize()
+	{
+		AvaloniaRuntimeXamlLoader.Load(new RuntimeXamlLoaderDocument(this, """
+			<Application xmlns="https://github.com/avaloniaui"
+							xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+							xmlns:fluent="clr-namespace:Avalonia.Themes.Fluent;assembly=Avalonia.Themes.Fluent"
+							x:Class="App"
+							RequestedThemeVariant="Light">
+				<!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
 
-				return null;
-			}
+				<Application.Styles>
+					<fluent:FluentTheme />
+				</Application.Styles>
+			</Application>
 
-				public static void Main(string[] args)
-				{
-					Program.args = args;
-					Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
-					BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
-					var result = AsyncContext.Run(async () => await F(args));
-					if (result is not null)
-						Console.WriteLine(result);
-				}
+			"""));
+		dynamic? result = null;
+		Task.Run(() =>
+		{
+			var thread = new System.Threading.Thread(() =>
+				result = AsyncContext.Run(async () => await Program.F(Program.args)), int.MaxValue);
+			thread.Start();
+			thread.IsBackground = true;
+			thread.Join();
+			if (result is not null)
+				Console.WriteLine(result);
+		});
+	}
 
-				public static AppBuilder BuildAvaloniaApp()
-					=> AppBuilder.Configure<App>()
-					.UsePlatformDetect()
-					.WithInterFont()
-					.LogToTrace()
-					.UseReactiveUI(x => { });
-			}
+	public override void OnFrameworkInitializationCompleted()
+	{
+		if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
+			return;
+		desktop.MainWindow = null;
+		base.OnFrameworkInitializationCompleted();
+	}
+}
 
-			public partial class App : Application
-			{
-				public override void Initialize()
-				{
-					AvaloniaRuntimeXamlLoader.Load(new RuntimeXamlLoaderDocument(this, """
-						<Application xmlns="https://github.com/avaloniaui"
-									 xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-									 xmlns:fluent="clr-namespace:Avalonia.Themes.Fluent;assembly=Avalonia.Themes.Fluent"
-									 x:Class="App"
-									 RequestedThemeVariant="Light">
-									 <!-- "Default" ThemeVariant follows system theme variant. "Dark" or "Light" are other available options. -->
-
-							<Application.Styles>
-								<fluent:FluentTheme />
-							</Application.Styles>
-						</Application>
-
-						"""));
-					dynamic? result = null;
-					Task.Run(() =>
-					{
-						var thread = new System.Threading.Thread(() =>
-							result = AsyncContext.Run(async () => await Program.F(Program.args)), int.MaxValue);
-						thread.Start();
-						thread.IsBackground = true;
-						thread.Join();
-						if (result is not null)
-							Console.WriteLine(result);
-					});
-				}
-
-				public override void OnFrameworkInitializationCompleted()
-				{
-					if (ApplicationLifetime is not IClassicDesktopStyleApplicationLifetime desktop)
-						return;
-					desktop.MainWindow = null;
-					base.OnFrameworkInitializationCompleted();
-				}
-			}
-
-			"""");
+"""";
 
 	private static bool IsTypeContext(TreeBranch branch) =>
 		branch.Container.TryPeek(out var nearestBlock)

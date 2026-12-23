@@ -527,15 +527,11 @@ public class CodeSample(String newString)
 			}
 			else if (ValidateChar('m'))
 			{
-				if (!decimal.TryParse(numberParts[0].AsSpan(), out _))
+				if (!ValidateDecimal(out lexemType))
 				{
-					GenerateMessage(0x0018, start, "±1.0E-28", "±7.922816E+28");
-					lexemType = LexemType.Keyword;
 					s2 = input[start..pos];
 					return NullString;
 				}
-				lexemType = LexemType.Decimal;
-				numberParts.Add("m");
 			}
 			else if (ValidateChar('c'))
 			{
@@ -582,6 +578,33 @@ public class CodeSample(String newString)
 			else
 				return null;
 		}
+		bool ValidateDecimal(out LexemType lexemType)
+		{
+			numberParts.Add("m");
+			if (!decimal.TryParse(numberParts[0].AsSpan(), out _))
+			{
+				GenerateMessage(0x0018, start, "±1.0E-28", "±7.922816E+28");
+				lexemType = LexemType.Keyword;
+				return false;
+			}
+			else if (ValidateChar('c'))
+			{
+				lexemType = LexemType.OtherNumber;
+				numberParts[^1].Add('c');
+				return true;
+			}
+			else if (ValidateChar('i'))
+			{
+				lexemType = LexemType.OtherNumber;
+				numberParts[^1].Add('i');
+				return true;
+			}
+			else
+			{
+				lexemType = LexemType.Decimal;
+				return true;
+			}
+		}
 		bool ValidateLong(out LexemType lexemType)
 		{
 			numberParts.Add("L");
@@ -607,6 +630,22 @@ public class CodeSample(String newString)
 			{
 				lexemType = LexemType.OtherNumber;
 				numberParts[^1].Add('m');
+				if (ValidateChar('c'))
+					numberParts[^1].Add('c');
+				else if (ValidateChar('i'))
+					numberParts[^1].Add('i');
+				return true;
+			}
+			else if (ValidateChar('c'))
+			{
+				lexemType = LexemType.OtherNumber;
+				numberParts[^1].Add('c');
+				return true;
+			}
+			else if (ValidateChar('i'))
+			{
+				lexemType = LexemType.OtherNumber;
+				numberParts[^1].Add('i');
 				return true;
 			}
 			else if (!long.TryParse(numberParts[0].AsSpan(), out _))

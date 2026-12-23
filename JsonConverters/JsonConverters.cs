@@ -19,7 +19,7 @@ public static class JsonConverters
 	public static JsonSerializerSettings SerializerSettings { get; } = new()
 	{
 		Converters = [new StringConverter(), new EnumerableConverter(), new TypeConverter(), new TupleConverter(),
-			new ComplexConverter(),
+			new LongDeccomplexConverter(), new LongComplexConverter(), new DeccomplexConverter(), new ComplexConverter(),
 			new LongDecimalConverter(), new LongRealConverter(), new DecimalConverter(), new DoubleConverter(),
 			new MpuTConverter(), new MpzTConverter(), new CharConverter(), new ValueTypeConverter(), new ClassConverter()]
 	};
@@ -65,18 +65,36 @@ public static class JsonConverters
 		}
 	}
 
+	public class LongDeccomplexConverter : JsonConverter<LongDeccomplex>
+	{
+		public override LongDeccomplex ReadJson(JsonReader reader, Type objectType, LongDeccomplex existingValue,
+			bool hasExistingValue, JsonSerializer serializer) => throw new NotImplementedException();
+		public override void WriteJson(JsonWriter writer, LongDeccomplex value, JsonSerializer serializer) =>
+			writer.WriteRaw(value.ToString(false).ToString());
+	}
+
+	public class LongComplexConverter : JsonConverter<LongComplex>
+	{
+		public override LongComplex ReadJson(JsonReader reader, Type objectType, LongComplex existingValue,
+			bool hasExistingValue, JsonSerializer serializer) => throw new NotImplementedException();
+		public override void WriteJson(JsonWriter writer, LongComplex value, JsonSerializer serializer) =>
+			writer.WriteRaw(value.ToString(false).ToString());
+	}
+
+	public class DeccomplexConverter : JsonConverter<Deccomplex>
+	{
+		public override Deccomplex ReadJson(JsonReader reader, Type objectType, Deccomplex existingValue,
+			bool hasExistingValue, JsonSerializer serializer) => throw new NotImplementedException();
+		public override void WriteJson(JsonWriter writer, Deccomplex value, JsonSerializer serializer) =>
+			writer.WriteRaw(value.ToString(false).ToString());
+	}
+
 	public class ComplexConverter : JsonConverter<Complex>
 	{
 		public override Complex ReadJson(JsonReader reader, Type objectType, Complex existingValue,
 			bool hasExistingValue, JsonSerializer serializer) => throw new NotImplementedException();
-		public override void WriteJson(JsonWriter writer, Complex value, JsonSerializer serializer)
-		{
-			writer.WriteRaw(JsonConvert.SerializeObject(value.Real, SerializerSettings));
-			if (value.Imaginary is double.NaN or >= 0)
-				writer.WriteRaw("+");
-			writer.WriteRaw(JsonConvert.SerializeObject(value.Imaginary, SerializerSettings));
-			writer.WriteRaw("i");
-		}
+		public override void WriteJson(JsonWriter writer, Complex value, JsonSerializer serializer) =>
+			writer.WriteRaw(value.ToString(false).ToString());
 	}
 
 	public class LongDecimalConverter : JsonConverter<LongDecimal>

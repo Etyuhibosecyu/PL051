@@ -92,14 +92,20 @@ public sealed class FuncDictionary<TKey, TValue> : BaseDictionary<TKey, TValue, 
 	protected override void CopyToHelper(G.KeyValuePair<TKey, TValue>[] array, int arrayIndex) =>
 		throw new NotSupportedException();
 
-	public override void ExceptWith(G.IEnumerable<(TKey Key, TValue Value)> other) => throw new NotSupportedException();
-	public override void ExceptWith(G.IEnumerable<G.KeyValuePair<TKey, TValue>> other) => throw new NotSupportedException();
-	public override void ExceptWith(G.IEnumerable<TKey> other) => throw new NotSupportedException();
+	public override FuncDictionary<TKey, TValue> ExceptWith(G.IEnumerable<(TKey Key, TValue Value)> other) =>
+		throw new NotSupportedException();
+	public override FuncDictionary<TKey, TValue> ExceptWith(G.IEnumerable<G.KeyValuePair<TKey, TValue>> other) =>
+		throw new NotSupportedException();
+	public override FuncDictionary<TKey, TValue> ExceptWith(G.IEnumerable<TKey> other) =>
+		throw new NotSupportedException();
 	public override G.IEnumerator<G.KeyValuePair<TKey, TValue>> GetEnumerator() => new Enumerator(this);
 	protected override IDictionaryEnumerator GetEnumeratorHelper() => throw new NotImplementedException();
-	public override void IntersectWith(G.IEnumerable<(TKey Key, TValue Value)> other) => throw new NotSupportedException();
-	public override void IntersectWith(G.IEnumerable<G.KeyValuePair<TKey, TValue>> other) => throw new NotSupportedException();
-	public override void IntersectWith(G.IEnumerable<TKey> other) => throw new NotSupportedException();
+	public override FuncDictionary<TKey, TValue> IntersectWith(G.IEnumerable<(TKey Key, TValue Value)> other) =>
+		throw new NotSupportedException();
+	public override FuncDictionary<TKey, TValue> IntersectWith(G.IEnumerable<G.KeyValuePair<TKey, TValue>> other) =>
+		throw new NotSupportedException();
+	public override FuncDictionary<TKey, TValue> IntersectWith(G.IEnumerable<TKey> other) =>
+		throw new NotSupportedException();
 	public override bool Remove(TKey key)
 	{
 		if (low.Remove(key))

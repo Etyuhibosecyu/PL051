@@ -129,9 +129,9 @@ public static class TypeChecks
 			return false;
 #pragma warning disable IDE0079 // Удалить ненужное подавление
 #pragma warning disable S3267
-		foreach (var type in userDefinedType.BaseTypes)
-			if (IsEqualOrDerived(C, ReplaceRestrictions(type, derived, userDefinedType.Restrictions.ToList(x => x.Name)),
-				@base))
+		foreach (var intermediateBase in userDefinedType.BaseTypes)
+			if (IsEqualOrDerived(C,
+				ReplaceRestrictions(intermediateBase, derived, userDefinedType.Restrictions.ToList(x => x.Name)), @base))
 				return true;
 #pragma warning restore S3267
 #pragma warning restore IDE0079 // Удалить ненужное подавление
@@ -445,22 +445,22 @@ public static class TypeChecks
 		ReservedMembers.TryGetValue(type, out var containerMembers)
 		&& containerMembers.Contains(member);
 
-	public static NStarType ReplaceRestrictions(NStarType sourceType, NStarType targetType,
-		List<String> sourceRestrictions)
+	public static NStarType ReplaceRestrictions(NStarType baseTypeWithPlaceholders, NStarType derivedTypeWithSubstitutors,
+		List<String> derivedRestrictions)
 	{
-		if (sourceType.MainType.TryPeek(out var block) && block.BlockType == BlockType.Extra
-			&& sourceRestrictions.Contains(block.Name))
-			return targetType;
+		if (baseTypeWithPlaceholders.MainType.TryPeek(out var block) && block.BlockType == BlockType.Extra
+			&& derivedRestrictions.Contains(block.Name))
+			return derivedTypeWithSubstitutors;
 		var map = new Dictionary<string, NStarType>(StringComparer.Ordinal);
-		foreach (var x in targetType.ExtraTypes)
+		foreach (var x in derivedTypeWithSubstitutors.ExtraTypes)
 			FillMap(x);
-		return new(sourceType.MainType, new(sourceType.ExtraTypes.Convert(Substitute)));
+		return new(baseTypeWithPlaceholders.MainType, new(baseTypeWithPlaceholders.ExtraTypes.Convert(Substitute)));
 		void FillMap(TreeBranch branch)
 		{
-			for (var i = 0; i < sourceRestrictions.Length; i++)
+			for (var i = 0; i < derivedRestrictions.Length; i++)
 			{
 				if (branch.Name == "type" && branch.Extra is NStarType NStarType)
-					map[sourceRestrictions[i].ToString()] = NStarType;
+					map[derivedRestrictions[i].ToString()] = NStarType;
 				if (i >= branch.Length)
 					return;
 				foreach (var x in branch.Elements)

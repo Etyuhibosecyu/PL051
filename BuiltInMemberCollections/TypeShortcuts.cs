@@ -11,10 +11,11 @@ public record struct MethodParameter(String Type, String Name, List<String> Extr
 public record struct ExtendedMethodParameter(NStarType Type, String Name, ParameterAttributes Attributes, String DefaultValue);
 public record struct FunctionOverload(List<String> ExtraTypes, String ReturnType, List<String> ReturnExtraTypes, FunctionAttributes Attributes, MethodParameters Parameters);
 public record struct ExtendedMethodOverload(ExtendedRestrictions Restrictions, NStarType ReturnNStarType, FunctionAttributes Attributes, ExtendedMethodParameters Parameters);
-public record struct UserDefinedMethodOverload(String RealName, ExtendedRestrictions Restrictions, NStarType ReturnNStarType, FunctionAttributes Attributes, ExtendedMethodParameters Parameters, TreeBranch? Location)
+public record struct UserDefinedMethodOverload(String RealName, ExtendedRestrictions Restrictions, NStarType ReturnNStarType, FunctionAttributes Attributes, ExtendedMethodParameters Parameters, TreeBranch Location)
 {
 	public readonly bool Equals(UserDefinedMethodOverload overload) =>
-		RealName.Equals(overload.RealName)
+		RealName is null && overload.RealName is null
+		|| RealName is not null && RealName.Equals(overload.RealName)
 		&& Restrictions.Length == overload.Restrictions.Length
 		&& Restrictions.Combine(overload.Restrictions).All(x => x.Item1.Equals(x.Item2))
 		&& ReturnNStarType.Equals(overload.ReturnNStarType) && Attributes == overload.Attributes

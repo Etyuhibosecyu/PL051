@@ -101,7 +101,7 @@ public static class Messages
 			0x2033 => "the switch expression cannot be empty",
 			0x2034 => "the switch expression cannot contain cases after \"_\"",
 			0x2035 => "the property cannot be static and required at the same time",
-			0x2036 => "the struct can be derived only from the interfaces",
+			0x2036 => "the struct or the interface can be derived only from the interfaces",
 			0x2037 => $"the type \"{parameters[0]}\" is polymorph and requires the parameters",
 			0x2038 => "expected: non-sealed class except \"object\" or interface",
 			0x2039 => "the prefix increment/decrement operators (\"++x\") were removed from PL051" +
@@ -128,6 +128,11 @@ public static class Messages
 			0x2048 => "goto is a bad operator, it worsens the organization of the code;" +
 				" PL051 refused from its using intentionally",
 			0x2049 => "the abstract property cannot have the explicit access methods or the initializer",
+			0x204A => "only the first base type of the class can be non-interface",
+			0x204B => "the property name \"" + parameters[0]
+				+ "\" is equal to an already defined in this region property of method",
+			0x204C => "the type cannot be derived from itself",
+			0x204D => "the type cannot be derived from itself through the other type",
 			0x4000 => $"internal compiler error #{parameters[0]}",
 			0x4001 => $"the identifier \"{parameters[0]}\" is not defined in this location",
 			0x4002 => "cannot apply this operator to this constant",
@@ -210,7 +215,7 @@ public static class Messages
 				" static functions cannot use non-static properties",
 			0x4033 => $"the type \"{parameters[0]}\" does not contain member \"{parameters[1]}\"",
 			0x4034 => $"the type \"{parameters[0]}\" does not have constructors with parameters",
-			0x4035 => throw new InvalidOperationException(),
+			0x4035 => "the interface cannot have the automatic properties",
 			0x4036 => throw new InvalidOperationException(),
 			0x4037 => throw new InvalidOperationException(),
 			0x4038 => "this call is forbidden",
@@ -256,6 +261,7 @@ public static class Messages
 			0x4070 => $"the property \"{parameters[0]}\" is get-only and cannot be set",
 			0x4071 => "the type used for the variable declared with the \"using\" keyword"
 				+ " must implement the IDisposable interface",
+			0x4072 => $"the type \"{parameters[0]}\" does not implement the derived abstract member \"{parameters[1]}\"",
 			0x4080 => $"the operator \"{parameters[0]}\" cannot be used in this context",
 			0x4081 => $"the second operand of the operator \"{parameters[0]}\" must be of the type, convertible to int",
 			0x4082 => "the index operator and the range operator work only with the positive numbers",
@@ -331,6 +337,7 @@ public static class Messages
 				" but it also has the significant differences such as the access modifier or the type," +
 				" so it cannot override that base property and creates a new one;" +
 				" if this is intentional, add the \"new\" keyword, otherwise fix the differences",
+			0x8024 => "the duplication of the implemented interface detected; duplicated type is ignored",
 			0x9000 => "unexpected end of code reached; expected: single quote",
 			0x9001 => "there must be a single character or a single escape-sequence in the single quotes",
 			0x9002 => "unexpected end of code reached; expected: double quote",

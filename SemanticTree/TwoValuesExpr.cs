@@ -438,8 +438,11 @@ internal record class TwoValuesExpr(BuiltInMemberCollections C, object Value1, o
 		return result;
 	}
 
-	private String TranslateTimeSingularExpr(int i, object resultValue) =>
-		(Branch[Max(i - 3, 0)] = new(resultValue.ToString(true, true), Branch.Pos, Branch.EndPos, Branch.Container)).Name;
+	private String TranslateTimeSingularExpr(int i, object resultValue)
+	{
+		var branch = Branch[Max(i - 3, 0)] = new(resultValue.ToString(true, true), Branch.Pos, Branch.EndPos, Branch.Container);
+		return branch.Name;
+	}
 
 	private String TranslateTimeDefaultExpr(ref int i, NStarType LeftNStarType, NStarType RightNStarType)
 	{
