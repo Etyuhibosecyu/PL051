@@ -164,9 +164,9 @@ public static class TypeConverters
 	private static String GetPrimitiveResultType(String leftType, String rightType, String leftValue, String rightValue)
 	{
 		if (leftType == BoolTypeName && IsNumeric(rightType.AsSpan()))
-			leftValue.Insert(0, '(').AddRange(" ? 1 : 0)");
+			leftValue.Insert('(').AddRange(" ? 1 : 0)");
 		else if (rightType == BoolTypeName && IsNumeric(leftType.AsSpan()))
-			rightValue.Insert(0, '(').AddRange(" ? 1 : 0)");
+			rightValue.Insert('(').AddRange(" ? 1 : 0)");
 		string t;
 		if (leftType == (t = "dynamic") || rightType == t)
 			return t;
@@ -269,13 +269,13 @@ public static class TypeConverters
 		}
 		else if (leftType == (t = UnsignedLongIntTypeName) || rightType == t)
 		{
-			if (leftType.AsSpan() is ShortIntTypeName or IntTypeName or LongIntTypeName or nameof(DateTime) or "TimeSpan"
-				|| rightType.AsSpan() is ShortIntTypeName or IntTypeName or LongIntTypeName or nameof(DateTime) or "TimeSpan")
+			if (leftType.AsSpan() is ShortIntTypeName or IntTypeName or LongIntTypeName or nameof(DateTime) or nameof(TimeSpan)
+				|| rightType.AsSpan() is ShortIntTypeName or IntTypeName or LongIntTypeName or nameof(DateTime) or nameof(TimeSpan))
 				return LongLongTypeName;
 			else
 				return t;
 		}
-		else if (leftType == (t = "TimeSpan") || rightType == t
+		else if (leftType == (t = nameof(TimeSpan)) || rightType == t
 			|| leftType == (t = nameof(DateTime)) || rightType == t)
 			return t;
 		else if (leftType == (t = nameof(DateTime)) || rightType == t)
@@ -794,12 +794,12 @@ public static class TypeConverters
 		}
 		if (sourceType.Equals(StringType) && destinationType.Equals(UnsafeStringType))
 		{
-			destExpr = srcExpr?.Insert(0, '(').AddRange(").ToString()");
+			destExpr = srcExpr?.Insert('(').AddRange(").ToString()");
 			return true;
 		}
 		if (sourceType.Equals(UnsafeStringType) && destinationType.Equals(StringType))
 		{
-			destExpr = srcExpr?.Insert(0, "((String)").Add(')');
+			destExpr = srcExpr?.Insert("((String)").Add(')');
 			return true;
 		}
 		if (TypeEqualsToPrimitive(sourceType, NullString, false))
@@ -918,13 +918,13 @@ public static class TypeConverters
 					&& DestinationLeafType.MainType.Peek().Name != StringTypeName)
 				{
 					srcExpr.Replace(AdaptTerminalType(srcExpr, SourceLeafType, DestinationLeafType));
-					srcExpr.Insert(0, toInsert);
+					srcExpr.Insert(toInsert);
 					srcExpr.AddRange(((String)")").Repeat(DestinationDepth - SourceDepth));
 					destExpr = srcExpr;
 				}
 				else
 				{
-					srcExpr.Insert(0, toInsert);
+					srcExpr.Insert(toInsert);
 					srcExpr.AddRange(((String)")").Repeat(DestinationDepth - SourceDepth));
 					destExpr = srcExpr;
 				}
@@ -956,13 +956,13 @@ public static class TypeConverters
 					&& DestinationLeafType.MainType.Peek().Name != StringTypeName)
 				{
 					srcExpr.RemoveAt(^1).AddRange(AdaptTerminalType("x", SourceLeafType, DestinationLeafType));
-					srcExpr.Insert(0, toInsert);
+					srcExpr.Insert(toInsert);
 					srcExpr.AddRange(((String)")").Repeat(DestinationDepth - SourceDepth));
 					destExpr = srcExpr;
 				}
 				else
 				{
-					srcExpr.Insert(0, toInsert);
+					srcExpr.Insert(toInsert);
 					srcExpr.AddRange(((String)")").Repeat(DestinationDepth - SourceDepth));
 					destExpr = srcExpr;
 				}
@@ -982,7 +982,7 @@ public static class TypeConverters
 				|| SourceDepth <= DestinationDepth + 1 && SourceLeafType.Equals(RangeType)
 				&& DestinationLeafType.Equals(IntType) && TypesAreCompatible(C, ChainType,
 				new(IEnumerableBlockStack, [new("type", 0, []) { Extra = DestinationLeafType }]), out warning,
-				srcExpr?.Insert(0, nameof(Chain) + '(').Add(')'), out destExpr, out extraMessage))
+				srcExpr?.Insert(nameof(Chain) + '(').Add(')'), out destExpr, out extraMessage))
 			{
 				var toInsert = ((String)nameof(TypeConverters)).Add('.').AddRange(nameof(ListWithSingle)).Add('(')
 					.Repeat(DestinationDepth - SourceDepth - 1);
@@ -990,7 +990,7 @@ public static class TypeConverters
 					destExpr = null;
 				else
 				{
-					srcExpr.Insert(0, toInsert);
+					srcExpr.Insert(toInsert);
 					srcExpr.AddRange(((String)")").Repeat(DestinationDepth - SourceDepth - 1));
 					destExpr = srcExpr;
 				}
@@ -1078,7 +1078,7 @@ public static class TypeConverters
 		}
 		if (sourceType.Equals(RangeType) && destinationType.Equals(ChainType))
 		{
-			destExpr = srcExpr?.Insert(0, nameof(Chain) + '(').Add(')');
+			destExpr = srcExpr?.Insert(nameof(Chain) + '(').Add(')');
 			return true;
 		}
 		if (TaskBlockStacks.Contains(destinationType.MainType) && destinationType.ExtraTypes.Length == 1
@@ -1183,8 +1183,7 @@ public static class TypeConverters
 				or IntTypeName or "uint" or "long" or "ulong" or nameof(MpuT) or nameof(MpzT) or "double")
 			{
 				var result = ((String)"(").AddRange(destTypeConverter).Add('.').AddRange(nameof(int.TryParse)).Add('(');
-				var varName = RedStarSoftLinq.Fill(32, _ =>
-					(char)(random.Next(2) == 1 ? random.Next('A', 'Z' + 1) : random.Next('a', 'z' + 1)));
+				var varName = RandomVarName();
 				result.AddRange(source).AddRange(", out var ").AddRange(varName).AddRange(") ? ").AddRange(varName);
 				return result.AddRange(" : ").AddRange(destTypeBlockName == BoolTypeName ? "false)" : "0)");
 			}

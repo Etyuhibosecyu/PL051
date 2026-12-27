@@ -2,7 +2,6 @@
 using RedStarMath;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
-using System.IO;
 using System.Text.RegularExpressions;
 
 namespace PL051.NStar;
@@ -2778,12 +2777,12 @@ public partial class MainParsing : LexemStream
 		if (treeBranch is null || treeBranch.Name != Declaration && treeBranch.Name != nameof(Hypername))
 		{
 			GenerateMessage(0x201D, pos, false);
-			_TBStack[_Stackpos]?.Insert(0, new TreeBranch(NullString, pos, pos + 1, container));
+			_TBStack[_Stackpos]?.Insert(new TreeBranch(NullString, pos, pos + 1, container));
 			while (!IsStopLexem())
 				pos++;
 			return Default();
 		}
-		_TBStack[_Stackpos]?.Insert(0, [treeBranch, new(lexems[pos].String, pos, pos + 1, container)]);
+		_TBStack[_Stackpos]?.Insert([treeBranch, new(lexems[pos].String, pos, pos + 1, container)]);
 		_TBStack[_Stackpos]?.Name
 			= String.ReturnOrConstruct(treeBranch.Name == Declaration ? DeclarationAssignment : Assignment);
 		pos++;
@@ -2844,7 +2843,7 @@ public partial class MainParsing : LexemStream
 		if (pos >= end || !IsCurrentLexemOther(ClosingRound))
 		{
 			GenerateMessage(0x200B, pos, false);
-			_TBStack[_Stackpos]?.Insert(0, new TreeBranch(NullString, pos, pos + 1, container));
+			_TBStack[_Stackpos]?.Insert(new TreeBranch(NullString, pos, pos + 1, container));
 			while (!IsStopLexem())
 				pos++;
 			return Default();
@@ -3258,7 +3257,7 @@ public partial class MainParsing : LexemStream
 			return _SuccessStack[_Stackpos] = false;
 		if (pos < end && lexems[pos].Type == LexemType.Operator && operators.Contains(item: lexems[pos].String))
 		{
-			_TBStack[_Stackpos]?.Insert(0, [treeBranch ?? TreeBranch.DoNotAdd(),
+			_TBStack[_Stackpos]?.Insert([treeBranch ?? TreeBranch.DoNotAdd(),
 				new(lexems[pos].String, pos, pos + 1, container)]);
 			pos++;
 		}

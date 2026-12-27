@@ -321,9 +321,11 @@ public static class MemberChecks
 			return 0;
 		if (method.Name == nameof(name.AddRange) && functionParameters.Length == 1 && extentOffset == 0)
 		{
+			var genericArguments = functionParameters[0].ParameterType.GetGenericArguments();
+			if (functionParameters[0].ParameterType.Name == "String" && genericArguments.Length == 0)
+				return functionParameters.Length;
 			if (functionParameters[0].ParameterType.Name != "List`1")
 				return 0;
-			var genericArguments = functionParameters[0].ParameterType.GetGenericArguments();
 			if (genericArguments.Length != 1)
 				return 0;
 			var listType = typeof(List<>).MakeGenericType(genericArguments);
@@ -757,7 +759,8 @@ public static class MemberChecks
 			return false;
 		}
 		constructors = [.. temp_constructors,
-			.. ConstructorsExist(C, userDefinedType.BaseTypes[0], callParameterTypes, out var baseConstructors)
+			.. !userDefinedType.BaseTypes[0].Equals(NullType)
+			&& ConstructorsExist(C, userDefinedType.BaseTypes[0], callParameterTypes, out var baseConstructors)
 			? baseConstructors : [],
 			.. UserDefinedConstructorsExist(C, userDefinedType.BaseTypes[0], callParameterTypes, out baseConstructors)
 			? baseConstructors : []];

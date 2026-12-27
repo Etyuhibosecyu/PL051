@@ -90,7 +90,7 @@ public sealed class TreeBranch
 
 	public void Add(TreeBranch item)
 	{
-		if (item is TreeBranch branch && branch != DoNotAdd())
+		if (item is TreeBranch branch && !branch.Equals(DoNotAdd()))
 		{
 			Elements.Add(item);
 			item.Parent = this;
@@ -115,6 +115,8 @@ public sealed class TreeBranch
 		EndPos = Length == 0 ? Pos + 1 : Elements[^1].EndPos;
 	}
 
+	public void Insert(TreeBranch item) => Insert(0, item);
+
 	public void Insert(int index, G.IEnumerable<TreeBranch> collection)
 	{
 		Elements.Insert(index, collection);
@@ -123,12 +125,14 @@ public sealed class TreeBranch
 		EndPos = Length == 0 ? Pos + 1 : Elements[^1].EndPos;
 	}
 
+	public void Insert(G.IEnumerable<TreeBranch> collection) => Insert(0, collection);
+
 	public bool IsAncestorOf(TreeBranch descendant)
 	{
 		var branch = descendant;
 		while (branch is not null)
 		{
-			if (branch == this)
+			if (Equals(branch))
 				return true;
 			branch = branch.Parent;
 		}
@@ -198,10 +202,4 @@ public sealed class TreeBranch
 		return "(" + infoString + " : " + string.Join(", ", Elements.ToArray(x => x.ToString(Container)))
 			+ (Extra is null ? "" : " : " + Extra.ToString()) + ")";
 	}
-
-	public static bool operator ==(TreeBranch? x, TreeBranch? y) => x is null && y is null || x is not null && y is not null
-		&& (ReferenceEquals(x, y) || x.Name == y.Name && RedStarSoftLinq.Equals(x.Elements, y.Elements, (x, y) => x.Equals(y))
-		&& (x.Extra?.Equals(y.Extra) ?? y.Extra is null));
-
-	public static bool operator !=(TreeBranch? x, TreeBranch? y) => !(x == y);
 }

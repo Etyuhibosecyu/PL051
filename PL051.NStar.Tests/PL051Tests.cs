@@ -473,7 +473,13 @@ return a * b
 	return Truncate(n * n)
 }
 return Fill(F(3.14159) >= 10, 100)
-", "(false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false)", "Ошибок нет")]
+", "(false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false,"
+		+ " false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false,"
+		+ " false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false,"
+		+ " false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false,"
+		+ " false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false,"
+		+ " false, false, false, false, false, false, false, false, false, false, false, false, false, false, false, false,"
+		+ " false, false, false)", "Ошибок нет")]
 	[DataRow(@"using System
 Func[int, int, int] sum = (x, y) => x + y
 int result = sum(5, 3)
@@ -548,6 +554,9 @@ const string c = ""A""
 return (a = 8, b *= 2, c)
 ", NullString, @"Error 4052 in line 4 at position 10: cannot assign a value to the constant
 Error 4052 in line 4 at position 17: cannot assign a value to the constant
+")]
+	[DataRow(@"int.MaxValue = 5
+", NullString, @"Error 4052 in line 1 at position 13: cannot assign a value to the constant
 ")]
 	[DataRow(@"const string A100 = A10 + A10 + A10 + A10 + A10 + A10 + A10 + A10 + A10 + A10
 string A10 = ""AAAAAAAAAA""
@@ -1717,8 +1726,8 @@ return x;", NullString, @"Wreck 901E in line 1 at position 15: the IO context ca
 }
 var x = 5;
 x += 3;
-return x;", NullString, @"Error 4028 in line 3 at position 32: incompatibility between the type of the parameter of the call ""byte[5]"" and all possible types of the parameter of the function (""System.Collections.IEnumerable[T]"")
-")]
+return x;", NullString, "Error 4028 in line 3 at position 32: incompatibility between the type of the parameter of the call"
+		+ " \"byte[5]\" and all possible types of the parameter of the function (\"System.Collections.IEnumerable[T]\")\r\n")]
 	[DataRow(@"IO int Function F(int n)
 {
 	System.RedStarSoftLinq.ToList((5, 10, 15, 20, 25));
@@ -1726,8 +1735,8 @@ return x;", NullString, @"Error 4028 in line 3 at position 32: incompatibility b
 }
 var x = 5;
 x += 3;
-return x;", NullString, @"Error 4028 in line 3 at position 32: incompatibility between the type of the parameter of the call ""byte[5]"" and all possible types of the parameter of the function (""System.Collections.IEnumerable[T]"")
-")]
+return x;", NullString, "Error 4028 in line 3 at position 32: incompatibility between the type of the parameter of the call"
+		+ " \"byte[5]\" and all possible types of the parameter of the function (\"System.Collections.IEnumerable[T]\")\r\n")]
 	[DataRow(@"IO null Function F(int n)
 {
 	(IO System.RedStarSoftLinq).ToList[int]((5, 10, 15, 20, 25));
@@ -2313,8 +2322,9 @@ return (CountAndDec(3), CountAndDec(0))
 	}
 }
 return (BlockRec(3), BlockRec(0))
-", "(0, 0)", @"Warning 8021 in line 7 at position 9: if you wanted to create an optimized recursion, place the call directly in the function core block, without any conditions, loops, try-catch or subblocks, otherwise the optimization will not work
-")]
+", "(0, 0)", "Warning 8021 in line 7 at position 9: if you wanted to create an optimized recursion,"
+		+ " place the call directly in the function core block, without any conditions, loops, try-catch or subblocks,"
+		+ " otherwise the optimization will not work\r\n")]
 	[DataRow(@"real Function ListRec(int n, () real outList)
 {
 	if (n <= 0)
@@ -2635,8 +2645,9 @@ real r = nums.NonExistent(x => true)
 ")]
 	[DataRow(@"() real nums = (1, 2, 3)
 real r = nums.Filter(true)
-", NullString, @"Error 4028 in line 2 at position 21: incompatibility between the type of the parameter of the call ""bool"" and all possible types of the parameter of the function (""System.Func[bool, real]"", ""System.Func[bool, real, int]"")
-")]
+", NullString, "Error 4028 in line 2 at position 21: incompatibility between the type of the parameter of the call"
+		+ " \"bool\" and all possible types of the parameter of the function"
+		+ " (\"System.Func[bool, real]\", \"System.Func[bool, real, int]\")\r\n")]
 	[DataRow(@"() real nums = (1, 2, 3, 4)
 real r = nums.Filter(x => x > 0).NonExistent(x => x * 2).Sum()
 ", NullString, @"Error 4033 in line 2 at position 33: the type ""System.Collections.IEnumerable"" does not contain member ""NonExistent""
@@ -3834,8 +3845,8 @@ return (person.GetName(), person.GetAge());
 
 Person person = new Person(""Alice"", 30);
 return (person.GetName(), person.GetAge());
-", NullString, @"Error 402B in line 13 at position 9: incompatibility between the type of the returning value ""int"" and the function return type ""string"" - use an addition of zero-length string for this
-")]
+", NullString, "Error 402B in line 13 at position 9: incompatibility between the type of the returning value"
+		+ " \"int\" and the function return type \"string\" - use an addition of zero-length string for this\r\n")]
 	[DataRow(@"Class Animal
 {
 	protected string species;
@@ -7668,8 +7679,8 @@ return 3.14159r.F()
 	return n * (n - 1).F()
 }
 return 100n.F()
-", "9.33262154439441E+157", @"Warning 8020 in line 5 at position 22: if you wanted to create an optimized recursion, make so many parameters in the call as in the function, without ""params"", otherwise the optimization will not work
-")]
+", "9.33262154439441E+157", "Warning 8020 in line 5 at position 22: if you wanted to create an optimized recursion,"
+		+ " make so many parameters in the call as in the function, without \"params\", otherwise the optimization will not work\r\n")]
 	[DataRow(@"real Function Add(int x, int y)
 {
 	return x + y
@@ -7737,8 +7748,8 @@ return set
 	return b.Gcd(a % b)
 }
 return 48n.Gcd(18)
-", "6", @"Warning 8020 in line 5 at position 16: if you wanted to create an optimized recursion, make so many parameters in the call as in the function, without ""params"", otherwise the optimization will not work
-")]
+", "6", "Warning 8020 in line 5 at position 16: if you wanted to create an optimized recursion,"
+		+ " make so many parameters in the call as in the function, without \"params\", otherwise the optimization will not work\r\n")]
 	[DataRow(@"int Function Outer(int x)
 {
 	int Function Twice(int v)
@@ -7843,8 +7854,8 @@ return cube[2, 1, 2]
 }
 () real reals = (1.5, 2.5)
 return First(reals)
-", NullString, @"Error 4026 in line 6 at position 7: incompatibility between the type of the parameter of the call ""list() real"" and the type of the parameter of the function ""list() int""
-")]
+", NullString, "Error 4026 in line 6 at position 7: incompatibility between the type of the parameter of the call"
+		+ " \"list() real\" and the type of the parameter of the function \"list() int\"\r\n")]
 	[DataRow(@"int Function Add(int x, int y) => x + y
 Class C
 {
@@ -9802,8 +9813,8 @@ Dmd d = new()
 IUpA a = d
 IUpB b = d
 return (a.Go(), b.Go(), d.Go())
-", NullString, @"Error 401E in line 11 at position 22: the identifier ""base"" is not defined in this location; if you meant using the base class members, they do not exist here (""base"" means only the base class, not interface)
-")]
+", NullString, "Error 401E in line 11 at position 22: the identifier \"base\" is not defined in this location;"
+		+ " if you meant using the base class members, they do not exist here (\"base\" means only the base class, not interface)\r\n")]
 	[DataRow(@"Interface ICycle : ICycle
 {
 }
@@ -9972,6 +9983,335 @@ Error 4072 in line 10 at position 0: the type ""Temp2"" does not implement the d
 	int Function CompareTo(Temp other) => t.CompareTo(other.t)
 }
 ", NullString, @"Error 4072 in line 1 at position 0: the type ""Temp"" does not implement the derived abstract member ""CompareTo""
+")]
+	[DataRow(@"Class Money
+{
+	int Cents { get, set }
+	Constructor(int cents)
+	{
+		Cents = cents
+	}
+	Money Operator + (Money x, Money y) => new(x.Cents + y.Cents)
+	Money Operator - (Money x, Money y) => new(x.Cents - y.Cents)
+	Money Operator * (Money x, Money y) => new(x.Cents * y.Cents)
+	Money Operator * (Money x, int n) => new(x.Cents * n)
+	Money Operator * (int n, Money x) => new(n * x.Cents)
+	Money Operator / (Money x, int n) => new(x.Cents / n)
+	Money Operator % (Money x, int n) => new(x.Cents % n)
+	real Operator pow (Money x, int n) => x.Cents pow n
+	Money Operator & (Money x, Money y) => new(x.Cents & y.Cents)
+	Money Operator | (Money x, Money y) => new(x.Cents | y.Cents)
+	Money Operator ^ (Money x, Money y) => new(x.Cents ^ y.Cents)
+	Money Operator << (Money x, int n) => new(x.Cents << n)
+	Money Operator >> (Money x, int n) => new(x.Cents >> n)
+	Money Operator <<< (Money x, int n) => new(x.Cents <<< n)
+	Money Operator >>> (Money x, int n) => new(x.Cents >>> n)
+	bool Operator == (Money x, Money y) => x.Cents == y.Cents
+	bool Operator < (Money x, Money y) => x.Cents < y.Cents
+	bool Operator > (Money x, Money y) => x.Cents > y.Cents
+	bool Operator <= (Money x, Money y) => x.Cents <= y.Cents
+	bool Operator >= (Money x, Money y) => x.Cents >= y.Cents
+	Money Operator - (Money x) => new(-x.Cents)
+	Money Operator ~(Money x) => new(~x.Cents)
+	bool Operator !(Money x) => x.Cents == 0
+	Money Operator++ (Money x) => new(x.Cents + 1)
+	Money Operator-- (Money x) => new(x.Cents - 1)
+}
+Money x = new(3)
+Money y = new(5)
+return (x + y, x - y, x * y, x * 3, 3 * x, x / 2, x % 2, x pow 2, x & y, x | y, x ^ y, x << 1, x >> 1, -x, !x, ~x)
+", "(new Money(8), new Money(-2), new Money(15), new Money(9), new Money(9), new Money(1), new Money(1), 9,"
+		+ " new Money(1), new Money(7), new Money(6), new Money(6), new Money(1), new Money(-3), false, new Money(-4))",
+		@"Warning 8013 in line 1 at position 6: an attempt to create a god class detected (more than 16 functions and/or operators); split it or replace the word ""Class"" with ""Megaclass"" (note that megaclasses are static)
+")]
+	[DataRow(@"Class Money
+{
+	int Cents { get, set }
+	Constructor(int cents)
+	{
+		Cents = cents
+	}
+	Money Operator + (Money x, Money y) => new(x.Cents + y.Cents)
+	Money Operator - (Money x, Money y) => new(x.Cents - y.Cents)
+	Money Operator * (Money x, Money y) => new(x.Cents * y.Cents)
+	Money Operator * (Money x, int n) => new(x.Cents * n)
+	Money Operator * (int n, Money x) => new(n * x.Cents)
+	Money Operator / (Money x, int n) => new(x.Cents / n)
+	Money Operator % (Money x, int n) => new(x.Cents % n)
+	real Operator pow (Money x, int n) => x.Cents pow n
+	Money Operator & (Money x, Money y) => new(x.Cents & y.Cents)
+	Money Operator | (Money x, Money y) => new(x.Cents | y.Cents)
+	Money Operator ^ (Money x, Money y) => new(x.Cents ^ y.Cents)
+	Money Operator << (Money x, int n) => new(x.Cents << n)
+	Money Operator >> (Money x, int n) => new(x.Cents >> n)
+	Money Operator <<< (Money x, int n) => new(x.Cents <<< n)
+	Money Operator >>> (Money x, int n) => new(x.Cents >>> n)
+	bool Operator == (Money x, Money y) => x.Cents == y.Cents
+	bool Operator < (Money x, Money y) => x.Cents < y.Cents
+	bool Operator > (Money x, Money y) => x.Cents > y.Cents
+	bool Operator <= (Money x, Money y) => x.Cents <= y.Cents
+	bool Operator >= (Money x, Money y) => x.Cents >= y.Cents
+	Money Operator - (Money x) => new(-x.Cents)
+	Money Operator ~(Money x) => new(~x.Cents)
+	bool Operator !(Money x) => x.Cents == 0
+	Money Operator++ (Money x) => new(x.Cents + 1)
+	Money Operator-- (Money x) => new(x.Cents - 1)
+}
+Money x = new(3)
+Money y = new(5)
+return (x <<< 1, x >>> 1, ~x >>> 1, x == new(3), x == y, x != y, x < y, x > y, x <= y, x >= y, y >= x)
+", "(new Money(6), new Money(1), new Money(2147483646), true, false, true, true, false, true, false, true)",
+		@"Warning 8013 in line 1 at position 6: an attempt to create a god class detected (more than 16 functions and/or operators); split it or replace the word ""Class"" with ""Megaclass"" (note that megaclasses are static)
+")]
+	[DataRow(@"Class Money
+{
+	int Cents { get, set }
+	Constructor(int cents)
+	{
+		Cents = cents
+	}
+	Money Operator + (Money x, Money y) => new(x.Cents + y.Cents)
+	Money Operator - (Money x, Money y) => new(x.Cents - y.Cents)
+	Money Operator * (Money x, Money y) => new(x.Cents * y.Cents)
+	Money Operator * (Money x, int n) => new(x.Cents * n)
+	Money Operator * (int n, Money x) => new(n * x.Cents)
+	Money Operator / (Money x, int n) => new(x.Cents / n)
+	Money Operator % (Money x, int n) => new(x.Cents % n)
+	real Operator pow (Money x, int n) => x.Cents pow n
+	Money Operator & (Money x, Money y) => new(x.Cents & y.Cents)
+	Money Operator | (Money x, Money y) => new(x.Cents | y.Cents)
+	Money Operator ^ (Money x, Money y) => new(x.Cents ^ y.Cents)
+	Money Operator << (Money x, int n) => new(x.Cents << n)
+	Money Operator >> (Money x, int n) => new(x.Cents >> n)
+	Money Operator <<< (Money x, int n) => new(x.Cents <<< n)
+	Money Operator >>> (Money x, int n) => new(x.Cents >>> n)
+	bool Operator == (Money x, Money y) => x.Cents == y.Cents
+	bool Operator < (Money x, Money y) => x.Cents < y.Cents
+	bool Operator > (Money x, Money y) => x.Cents > y.Cents
+	bool Operator <= (Money x, Money y) => x.Cents <= y.Cents
+	bool Operator >= (Money x, Money y) => x.Cents >= y.Cents
+	Money Operator - (Money x) => new(-x.Cents)
+	Money Operator ~(Money x) => new(~x.Cents)
+	bool Operator !(Money x) => x.Cents == 0
+	Money Operator++ (Money x) => new(x.Cents + 1)
+	Money Operator-- (Money x) => new(x.Cents - 1)
+}
+Money x = new(3)
+Money y = new(5)
+return (!new Money(0), x + y * 2, (x + y) * 2, x * 2 + y, x + y < new(10))
+", "(true, new Money(13), new Money(16), new Money(11), true)",
+		@"Warning 8013 in line 1 at position 6: an attempt to create a god class detected (more than 16 functions and/or operators); split it or replace the word ""Class"" with ""Megaclass"" (note that megaclasses are static)
+")]
+	[DataRow(@"Class Money
+{
+	int Cents { get, set }
+	Constructor(int cents)
+	{
+		Cents = cents
+	}
+	Money Operator + (Money x, Money y) => new(x.Cents + y.Cents)
+	Money Operator - (Money x, Money y) => new(x.Cents - y.Cents)
+	Money Operator * (Money x, Money y) => new(x.Cents * y.Cents)
+	Money Operator * (Money x, int n) => new(x.Cents * n)
+	Money Operator * (int n, Money x) => new(n * x.Cents)
+	Money Operator / (Money x, int n) => new(x.Cents / n)
+	Money Operator % (Money x, int n) => new(x.Cents % n)
+	real Operator pow (Money x, int n) => x.Cents pow n
+	Money Operator & (Money x, Money y) => new(x.Cents & y.Cents)
+	Money Operator | (Money x, Money y) => new(x.Cents | y.Cents)
+	Money Operator ^ (Money x, Money y) => new(x.Cents ^ y.Cents)
+	Money Operator << (Money x, int n) => new(x.Cents << n)
+	Money Operator >> (Money x, int n) => new(x.Cents >> n)
+	Money Operator <<< (Money x, int n) => new(x.Cents <<< n)
+	Money Operator >>> (Money x, int n) => new(x.Cents >>> n)
+	bool Operator == (Money x, Money y) => x.Cents == y.Cents
+	bool Operator < (Money x, Money y) => x.Cents < y.Cents
+	bool Operator > (Money x, Money y) => x.Cents > y.Cents
+	bool Operator <= (Money x, Money y) => x.Cents <= y.Cents
+	bool Operator >= (Money x, Money y) => x.Cents >= y.Cents
+	Money Operator - (Money x) => new(-x.Cents)
+	Money Operator ~(Money x) => new(~x.Cents)
+	bool Operator !(Money x) => x.Cents == 0
+	Money Operator++ (Money x) => new(x.Cents + 1)
+	Money Operator-- (Money x) => new(x.Cents - 1)
+}
+Money x = new(3)
+Money y = new(5)
+return (x++, x, x--, x)
+", "(new Money(4), new Money(3), new Money(2), new Money(3))",
+		@"Warning 8013 in line 1 at position 6: an attempt to create a god class detected (more than 16 functions and/or operators); split it or replace the word ""Class"" with ""Megaclass"" (note that megaclasses are static)
+")]
+	[DataRow(@"Class Money
+{
+	int Cents { get, set }
+	Constructor(int cents)
+	{
+		Cents = cents
+	}
+	Money Operator + (Money x, Money y) => new(x.Cents + y.Cents)
+	Money Operator - (Money x, Money y) => new(x.Cents - y.Cents)
+	Money Operator * (Money x, Money y) => new(x.Cents * y.Cents)
+	Money Operator * (Money x, int n) => new(x.Cents * n)
+	Money Operator * (int n, Money x) => new(n * x.Cents)
+	Money Operator / (Money x, int n) => new(x.Cents / n)
+	Money Operator % (Money x, int n) => new(x.Cents % n)
+	real Operator pow (Money x, int n) => x.Cents pow n
+	Money Operator & (Money x, Money y) => new(x.Cents & y.Cents)
+	Money Operator | (Money x, Money y) => new(x.Cents | y.Cents)
+	Money Operator ^ (Money x, Money y) => new(x.Cents ^ y.Cents)
+	Money Operator << (Money x, int n) => new(x.Cents << n)
+	Money Operator >> (Money x, int n) => new(x.Cents >> n)
+	Money Operator <<< (Money x, int n) => new(x.Cents <<< n)
+	Money Operator >>> (Money x, int n) => new(x.Cents >>> n)
+	bool Operator == (Money x, Money y) => x.Cents == y.Cents
+	bool Operator < (Money x, Money y) => x.Cents < y.Cents
+	bool Operator > (Money x, Money y) => x.Cents > y.Cents
+	bool Operator <= (Money x, Money y) => x.Cents <= y.Cents
+	bool Operator >= (Money x, Money y) => x.Cents >= y.Cents
+	Money Operator - (Money x) => new(-x.Cents)
+	Money Operator ~(Money x) => new(~x.Cents)
+	bool Operator !(Money x) => x.Cents == 0
+	Money Operator++ (Money x) => new(x.Cents + 1)
+	Money Operator-- (Money x) => new(x.Cents - 1)
+}
+Money x = new(3)
+Money y = new(5)
+Money m = new(3)
+var a1 = m += y
+var a2 = m
+var a3 = m -= x
+var a4 = m
+var a5 = m *= 2
+var a6 = m
+var a7 = m /= 2
+var a8 = m
+var a9 = m %= 3
+return (a1, a2, a3, a4, a5, a6, a7, a8, a9, m)
+", "(new Money(8), new Money(8), new Money(5), new Money(5), new Money(10), new Money(10), new Money(5), new Money(5), new Money(2), new Money(2))",
+		@"Warning 8013 in line 1 at position 6: an attempt to create a god class detected (more than 16 functions and/or operators); split it or replace the word ""Class"" with ""Megaclass"" (note that megaclasses are static)
+")]
+	[DataRow(@"Class Money
+{
+	int Cents { get, set }
+	Constructor(int cents)
+	{
+		Cents = cents
+	}
+	Money Operator + (Money x, Money y) => new(x.Cents + y.Cents)
+	Money Operator - (Money x, Money y) => new(x.Cents - y.Cents)
+	Money Operator * (Money x, Money y) => new(x.Cents * y.Cents)
+	Money Operator * (Money x, int n) => new(x.Cents * n)
+	Money Operator * (int n, Money x) => new(n * x.Cents)
+	Money Operator / (Money x, int n) => new(x.Cents / n)
+	Money Operator % (Money x, int n) => new(x.Cents % n)
+	real Operator pow (Money x, int n) => x.Cents pow n
+	Money Operator & (Money x, Money y) => new(x.Cents & y.Cents)
+	Money Operator | (Money x, Money y) => new(x.Cents | y.Cents)
+	Money Operator ^ (Money x, Money y) => new(x.Cents ^ y.Cents)
+	Money Operator << (Money x, int n) => new(x.Cents << n)
+	Money Operator >> (Money x, int n) => new(x.Cents >> n)
+	Money Operator <<< (Money x, int n) => new(x.Cents <<< n)
+	Money Operator >>> (Money x, int n) => new(x.Cents >>> n)
+	bool Operator == (Money x, Money y) => x.Cents == y.Cents
+	bool Operator < (Money x, Money y) => x.Cents < y.Cents
+	bool Operator > (Money x, Money y) => x.Cents > y.Cents
+	bool Operator <= (Money x, Money y) => x.Cents <= y.Cents
+	bool Operator >= (Money x, Money y) => x.Cents >= y.Cents
+	Money Operator + (Money x) => new(+x.Cents)
+	Money Operator - (Money x) => new(-x.Cents)
+	Money Operator ~(Money x) => new(~x.Cents)
+	bool Operator !(Money x) => x.Cents == 0
+	Money Operator++ (Money x) => new(x.Cents + 1)
+	Money Operator-- (Money x) => new(x.Cents - 1)
+}
+Money x = new(3)
+Money y = new(5)
+return (+x, new Money(int.MinValue) <<< 1, new Money(-8) >>> 1)
+", "(new Money(3), new Money(1), new Money(2147483644))",
+		@"Warning 8013 in line 1 at position 6: an attempt to create a god class detected (more than 16 functions and/or operators); split it or replace the word ""Class"" with ""Megaclass"" (note that megaclasses are static)
+")]
+	[DataRow(@"Class Money
+{
+	int Cents { get, set }
+	Constructor(int cents)
+	{
+		Cents = cents
+	}
+	Money Operator + (Money x, Money y) => new(x.Cents + y.Cents)
+	Money Operator - (Money x, Money y) => new(x.Cents - y.Cents)
+	Money Operator * (Money x, int n) => new(x.Cents * n)
+	Money Operator * (int n, Money x) => new(n * x.Cents)
+	Money Operator / (Money x, int n) => new(x.Cents / n)
+	Money Operator % (Money x, int n) => new(x.Cents % n)
+	real Operator pow (Money x, int n) => x.Cents pow n
+	Money Operator & (Money x, Money y) => new(x.Cents & y.Cents)
+	Money Operator | (Money x, Money y) => new(x.Cents | y.Cents)
+	Money Operator ^ (Money x, Money y) => new(x.Cents ^ y.Cents)
+	Money Operator << (Money x, int n) => new(x.Cents << n)
+	Money Operator >> (Money x, int n) => new(x.Cents >> n)
+	Money Operator <<< (Money x, int n) => new(x.Cents <<< n)
+	Money Operator >>> (Money x, int n) => new(x.Cents >>> n)
+	bool Operator == (Money x, Money y) => x.Cents == y.Cents
+	bool Operator != (Money x, Money y) => !(x == y)
+	bool Operator < (Money x, Money y) => x.Cents < y.Cents
+	bool Operator > (Money x, Money y) => x.Cents > y.Cents
+	bool Operator <= (Money x, Money y) => x.Cents <= y.Cents
+	bool Operator >= (Money x, Money y) => x.Cents >= y.Cents
+	Money Operator - (Money x) => new(-x.Cents)
+	Money Operator ~(Money x) => new(~x.Cents)
+	bool Operator !(Money x) => x.Cents == 0
+	Money Operator++ (Money x) => new(x.Cents + 1)
+	Money Operator-- (Money x) => new(x.Cents - 1)
+}
+", NullString, @"Error 001D in line 23 at position 15: cannot overload the operator ""!="" - in PL051 it is created automatically after the operator ""==""
+Warning 8013 in line 1 at position 6: an attempt to create a god class detected (more than 16 functions and/or operators); split it or replace the word ""Class"" with ""Megaclass"" (note that megaclasses are static)
+")]
+	[DataRow(@"MyClass Operator + (MyClass x, MyClass y) => new()
+Class MyClass
+{
+	MyClass Operator + () => new()
+	MyClass Operator + (MyClass x, MyClass y, MyClass z) => new()
+	MyClass Operator + (real x, real y) => new()
+	MyClass Operator + (real x) => new()
+	MyClass Operator == (MyClass x, MyClass y) => new()
+	MyClass Operator > (MyClass x, MyClass y) => new()
+	real Operator++ (MyClass x) => new()
+	real Operator !(MyClass x) => new()
+	MyClass Operator++ (MyClass x, MyClass y) => new()
+	MyClass Operator * (MyClass x) => new()
+}
+Class MyClass2
+{
+	bool Operator > (MyClass2 x, MyClass2 y) => new()
+	bool Operator <= (MyClass2 x, MyClass2 y) => new()
+}
+Class MyClass3
+{
+	bool Operator < (MyClass3 x, MyClass3 y) => new()
+	bool Operator >= (MyClass3 x, MyClass3 y) => new()
+}
+", NullString, @"Error 001A in line 1 at position 0: the operators are allowed only inside the classes, structs or interfaces
+Error 4085 in line 4 at position 1: the overloaded operator must have either one or two operands
+Error 4085 in line 5 at position 1: the overloaded operator must have either one or two operands
+Error 4086 in line 6 at position 1: the operator must have at least one operand of the same type as the type where it is placed
+Error 4086 in line 7 at position 1: the operator must have at least one operand of the same type as the type where it is placed
+Error 4087 in line 8 at position 1: the operator ""=="" must have the returning type ""bool""
+Error 4087 in line 9 at position 1: the operator "">"" must have the returning type ""bool""
+Error 4087 in line 10 at position 1: the operator ""++"" must have the returning type ""MyClass""
+Error 4087 in line 11 at position 1: the operator ""!"" must have the returning type ""bool""
+Error 4088 in line 12 at position 1: the operator ""++"" must have one operand
+Error 4089 in line 13 at position 1: the operator ""*"" must have two operands
+Error 408A in line 17 at position 1: the operator "">"" must be overloaded only together with the operator ""<""
+Error 408A in line 18 at position 1: the operator ""<="" must be overloaded only together with the operator "">=""
+Error 408A in line 22 at position 1: the operator ""<"" must be overloaded only together with the operator "">""
+Error 408A in line 23 at position 1: the operator "">="" must be overloaded only together with the operator ""<=""
+")]
+	[DataRow(@"Class MyClass
+{
+	bool Operator == (MyClass x, MyClass y) => false
+	bool Operator == (MyClass x, MyClass y) => false
+}
+", NullString, @"Error 2032 in line 4 at position 1: the function ""operator =="" with these parameter types is already defined in this region
 ")]
 	[DataRow(@"var x = 5
 return ++x

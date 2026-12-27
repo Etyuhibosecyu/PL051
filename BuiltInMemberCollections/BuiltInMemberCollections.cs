@@ -67,7 +67,7 @@ public sealed class LexemTree(char @char, ImmutableArray<LexemTree> nextTree, bo
 	public static implicit operator LexemTree(char x) => new(x);
 }
 
-public class BuiltInMemberCollections
+public sealed class BuiltInMemberCollections
 {
 	public const string Abstract = "abstract";
 	public const string Break = "break";
@@ -75,6 +75,7 @@ public class BuiltInMemberCollections
 	public const string ElseIfNot = "else if!";
 	public const string False = "false";
 	public const string LoopWhile = "loop-while";
+	public const string OperatorPrefix = "operator ";
 	public const string RepeatString = "repeat";
 	public const string ReturnString = "return";
 	public const string Sealed = "sealed";
@@ -138,6 +139,13 @@ public class BuiltInMemberCollections
 		"this", "throw", "true", "try", "typeof", "uint", "ulong", "unchecked", "unsafe", "ushort", "using",
 		"virtual", "void", "volatile", WhileString
 	);
+
+	public static ListHashSet<String> OverloadableOperators { get; } = new(
+		"+", "-", "*", "/", "%", "pow", "&", "|", "^", "<<", ">>", "<<<", ">>>",
+		"==", "<=", ">=", "<", ">", "!", "~", "++", "--"
+	);
+
+	public static ImmutableArray<string> EscapedOperators { get; } = ["pow", "<<<"];
 
 	public static ImmutableArray<string> AssignmentOperators { get; } = ImmutableArray.Create("=", "+=", "-=", "*=", "/=", "%=", "pow=", "&=", "|=", "^=", ">>=", "<<=");
 

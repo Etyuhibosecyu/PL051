@@ -44,6 +44,12 @@ public static class Messages
 			0x0018 => "to large or too small literal for this type suffix;"
 				+ $" there is allowed from {parameters[0]} to {parameters[1]}",
 			0x0019 => "the wrong literal for this type suffix; there are allowed only the integer numbers",
+			0x001A => "the operators are allowed only inside the classes, structs or interfaces",
+			0x001B => "the operators are not allowed only inside the static classes",
+			0x001C => "expected the operator itself (for example, \"+\", \"<<\" or \"==\")",
+			0x001D => "cannot overload the operator \"!=\" - in PL051 it is created automatically after the operator \"==\"",
+			0x001E => "cannot overload this operator; the overloadable operators are: "
+				+ String.Join(' ', BuiltInMemberCollections.OverloadableOperators),
 			0x2000 => "unexpected end of code reached",
 			0x2001 => "expected: identifier",
 			0x2002 => "expected: end of the line",
@@ -269,6 +275,13 @@ public static class Messages
 				+ " short int, unsigned short int, char, int, unsigned int, long char, long int, unsigned long int,"
 				+ " long long or unsigned long long",
 			0x4084 => "the operator \"^^\" works only with the operands of the type, convertible to bool",
+			0x4085 => "the overloaded operator must have either one or two operands",
+			0x4086 => "the operator must have at least one operand of the same type as the type where it is placed",
+			0x4087 => $"the operator \"{parameters[0]}\" must have the returning type \"{parameters[1]}\"",
+			0x4088 => $"the operator \"{parameters[0]}\" must have one operand",
+			0x4089 => $"the operator \"{parameters[0]}\" must have two operands",
+			0x408A => $"the operator \"{parameters[0]}\" must be overloaded only together with the operator \""
+				+ parameters[1] + "\"",
 			0x4090 => "the recursive type cannot be value of itself",
 			0x4091 => "cannot get type of the type",
 			0x4092 => "the recursive type variable, property or constant cannot have the name \"typename\"",
@@ -290,10 +303,10 @@ public static class Messages
 			0x8006 => "at present time the word \"internal\" does nothing because PL051 does not have multiple assemblies",
 			0x8007 => "the variable is assigned to itself - are you sure this is not a mistake?",
 			0x8008 => "the method \"" + parameters[0]
-				+ "\" has the same parameter types as its base method with the same name but it also" +
-				" has the other significant differences such as the access modifier or the return type," +
-				" so it cannot override that base method and creates a new one;" +
-				" if this is intentional, add the \"new\" keyword, otherwise fix the differences",
+				+ "\" has the same parameter types as its base method with the same name but it also"
+				+ " has the other significant differences such as the access modifier or the return type,"
+				+ " so it cannot override that base method and creates a new one;"
+				+ " if this is intentional, add the \"new\" keyword, otherwise fix the differences",
 			0x8009 => "this expression, used with conditional constructions, is constant;" +
 				" maybe you wanted to check equality of these values? - it is done with the operator \"==\"",
 			0x800A => parameters[0] ?? "the type of the returning value \"" + parameters[1]
@@ -306,8 +319,8 @@ public static class Messages
 			0x8010 => $"too long function ({parameters[0]} lines are supported, actually {parameters[1]})",
 			0x8011 => "redundant empty line(s) detected",
 			0x8012 => "the megaclasses are static implicitly; the word \"static\" is not necessary",
-			0x8013 => "an attempt to create a god class detected (more than " + parameters[0]
-				+ " functions); split it or replace the word \"Class\" with \"Megaclass\" (note that megaclasses are static)",
+			0x8013 => "an attempt to create a god class detected (more than " + parameters[0] + " functions and/or operators);"
+				+ " split it or replace the word \"Class\" with \"Megaclass\" (note that megaclasses are static)",
 			0x8014 => "the name of the local number variable consists of one letter which is not i, j, k, n, x, y or z",
 			0x8015 => "the name of the local string variable consists of one letter which is not s, x, y or z",
 			0x8016 => "the name of the local type variable consists of one letter which is not T",
@@ -338,6 +351,7 @@ public static class Messages
 				" so it cannot override that base property and creates a new one;" +
 				" if this is intentional, add the \"new\" keyword, otherwise fix the differences",
 			0x8024 => "the duplication of the implemented interface detected; duplicated type is ignored",
+			0x8025 => "the operators are static implicitly; the word \"static\" is not necessary",
 			0x9000 => "unexpected end of code reached; expected: single quote",
 			0x9001 => "there must be a single character or a single escape-sequence in the single quotes",
 			0x9002 => "unexpected end of code reached; expected: double quote",

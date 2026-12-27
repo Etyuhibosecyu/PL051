@@ -4,16 +4,15 @@ global using NStar.ExtLinq;
 global using NStar.MathLib;
 global using System;
 global using System.Collections.Immutable;
+global using System.IO;
+global using static NStar.Core.Extents;
 global using static PL051.NStar.BuiltInMemberCollections;
-global using static PL051.NStar.MemberChecks;
 global using static PL051.NStar.NStarType;
 global using static PL051.NStar.TypeChecks;
 global using static PL051.NStar.TypeConverters;
-global using static NStar.Core.Extents;
 global using static System.Math;
 global using G = System.Collections.Generic;
 global using String = NStar.Core.String;
-using System.IO;
 
 namespace PL051.NStar;
 
@@ -40,6 +39,8 @@ public class LexemStream
 
 	private protected static readonly ImmutableArray<string> ClassStartLexemsList = ["\r\n", ";", "(", "{", "}"];
 	private protected static readonly ImmutableArray<string> StopLexemsList = ["\r\n", ";", "{", "}"];
+	private protected static readonly ImmutableArray<string> EscapedOperators
+		= [.. BuiltInMemberCollections.EscapedOperators.Convert(x => OperatorPrefix + x)];
 	private protected static readonly Mirror<char, char> BracketPairs = new() { { '(', ')' }, { '[', ']' }, { '{', '}' } };
 
 	private protected LexemStream(List<Lexem> lexems, String input, List<String>? errors,
@@ -121,6 +122,8 @@ public class LexemStream
 			Enum();
 		else if (IsCurrentLexemKeyword(nameof(Function)))
 			Function();
+		else if (IsCurrentLexemKeyword(nameof(Operator)))
+			Operator();
 		else if (IsCurrentLexemKeyword(nameof(Constructor)))
 			Constructor();
 		else if (pos + 2 < lexems.Length && lexems[pos].Type == LexemType.Identifier && lexems[pos].String == "Record"
@@ -567,38 +570,30 @@ public class LexemStream
 		GetBlockStart();
 		var blockStart = prevPos;
 		attributes = (FunctionAttributes)GetAccessMethod((int)attributes);
-		if (IsPrevPosLexemKeyword("const"))
+		if (IsClass())
 		{
-			attributes |= FunctionAttributes.Const;
-			prevPos++;
+			var mask = (IsPrevPosLexemKeyword(Static) ? 2 : 0) + (IsStatic() ? 1 : 0);
+			if (mask == 3)
+				GenerateMessage(0x8000, prevPos);
+			if (mask >= 1)
+				attributes |= FunctionAttributes.Static;
+			if (mask >= 2)
+				prevPos++;
 		}
 		else
+			CheckKeywordAndGenerateError(0x000A, Static);
+		if (IsPrevPosLexemKeyword("new"))
+			attributes |= (FunctionAttributes)AddAttribute("new", FunctionAttributes.New);
+		if (IsPrevPosLexemKeyword(Sealed))
+			attributes |= (FunctionAttributes)AddAttribute(Sealed, FunctionAttributes.Sealed);
+		else if (IsPrevPosLexemKeyword(Abstract))
 		{
-			if (IsClass())
-			{
-				var mask = (IsPrevPosLexemKeyword(Static) ? 2 : 0) + (IsStatic() ? 1 : 0);
-				if (mask == 3)
-					GenerateMessage(0x8000, prevPos);
-				if (mask >= 1)
-					attributes |= FunctionAttributes.Static;
-				if (mask >= 2)
-					prevPos++;
-			}
+			if (container.TryPeek(out var block) && block.BlockType == BlockType.Struct)
+				GenerateMessage(0x0017, prevPos++);
 			else
-				CheckKeywordAndGenerateError(0x000A, Static, "static functions are allowed only inside classes");
-			if (IsPrevPosLexemKeyword("new"))
-				attributes |= (FunctionAttributes)AddAttribute("new", FunctionAttributes.New);
-			if (IsPrevPosLexemKeyword(Sealed))
-				attributes |= (FunctionAttributes)AddAttribute(Sealed, FunctionAttributes.Sealed);
-			else if (IsPrevPosLexemKeyword(Abstract))
-			{
-				if (container.TryPeek(out var block) && block.BlockType == BlockType.Struct)
-					GenerateMessage(0x0017, prevPos++);
-				else
-					attributes |= (FunctionAttributes)AddAttribute(Abstract, FunctionAttributes.Abstract);
-			}
-			attributes |= (FunctionAttributes)AddAttribute("multiconst", FunctionAttributes.Multiconst);
+				attributes |= (FunctionAttributes)AddAttribute(Abstract, FunctionAttributes.Abstract);
 		}
+		attributes |= (FunctionAttributes)AddAttribute("multiconst", FunctionAttributes.Multiconst);
 		if (IsPrevPosLexemKeyword(NullString))
 			registeredTypes.Add((container, "", prevPos, ++prevPos));
 		else if (lexems[prevPos].Type == LexemType.Identifier && lexems[prevPos].String == nameof(FunctionAttributes.IO))
@@ -653,43 +648,130 @@ public class LexemStream
 				|| pos + 1 < lexems.Length && IsCurrentLexemOther("\r\n") && IsLexemOther(pos + 1, "{")))
 				GenerateMessage(0x000E, pos);
 		}
-		GetFigureBracketAndSetBlock(BlockType.Function, name, attributes, () =>
+		GetFigureBracketAndSetBlock(BlockType.Function, name, attributes,
+			() => SetFunctionBlock(attributes, name, container, blockStart));
+	}
+
+	private void Operator()
+	{
+		prevPos = pos;
+		var attributes = FunctionAttributes.None;
+		String name;
+		BlockStack container = new(nestedBlocksChain);
+		GetBlockStart();
+		var blockStart = prevPos;
+		attributes = (FunctionAttributes)GetAccessMethod((int)attributes);
+		if (!IsClass())
+			GenerateMessage(0x001A, prevPos);
+		else if (IsStatic())
+			GenerateMessage(0x001B, prevPos);
+		else if (IsPrevPosLexemKeyword(Static))
 		{
-			C.UserDefinedMethods.TryAdd(container, []);
-			var containerFunctions = C.UserDefinedMethods[container];
-			if (!containerFunctions.TryGetValue(name, out var nameFunctions))
+			GenerateMessage(0x8025, prevPos);
+			prevPos++;
+		}
+		attributes |= FunctionAttributes.Static;
+		CheckKeywordAndGenerateError(0x0005, "new");
+		CheckKeywordAndGenerateError(0x0005, Sealed);
+		if (IsPrevPosLexemKeyword(Abstract))
+		{
+			if (container.TryPeek(out var block) && block.BlockType == BlockType.Struct)
+				GenerateMessage(0x0017, prevPos++);
+			else
+				attributes |= (FunctionAttributes)AddAttribute(Abstract, FunctionAttributes.Abstract);
+		}
+		attributes |= (FunctionAttributes)AddAttribute("multiconst", FunctionAttributes.Multiconst);
+		if (IsPrevPosLexemKeyword(NullString))
+			registeredTypes.Add((container, "", prevPos, ++prevPos));
+		else if (lexems[prevPos].Type == LexemType.Identifier && lexems[prevPos].String == nameof(FunctionAttributes.IO))
+		{
+			attributes |= FunctionAttributes.IO;
+			if (prevPos + 1 < pos && IsLexemKeyword(prevPos + 1, NullString))
 			{
-				nameFunctions = [];
-				containerFunctions.Add(name, nameFunctions);
-			}
-			if (containerFunctions.Sum(x => x.Value.Length) == CodeStyleRules.MaxFunctionsInClass
-				&& CreateVar(blocksToJump.FindLastIndex(x => container.TryPeek(out var block)
-				&& RedStarSoftLinq.Equals(x.Container, container.SkipLast(1)) && x.Name == block.Name), out var foundIndex) >= 0
-				&& lexems[blocksToJump[foundIndex].End - 2].String == nameof(Class))
-				GenerateMessage(0x8013, blocksToJump[foundIndex].End - 1, CodeStyleRules.MaxFunctionsInClass);
-			nameFunctions.Add(new(container.TryPeek(out var block) && block.BlockType is BlockType.Class
-				or BlockType.Struct or BlockType.Interface or BlockType.Delegate
-				? name : RandomVarName().ToNString(), [],
-				(new([new(BlockType.Primitive, "???", 1)]), NoBranches), attributes, [],
-				new("type", 0, []) { Extra = new NStarType(container, NoBranches) }));
-			blocksToJump.Add((container, nameof(Function), name, blockStart, pos));
-			if (!(C.UserDefinedFunctionIndexes.TryGetValue(container, out var containerIndexes)
-				&& actualFunctionIndexes.TryGetValue(container, out var dic)))
-			{
-				C.UserDefinedFunctionIndexes[container] = new() { { blockStart, 0 } };
-				actualFunctionIndexes[container] = new() { { name, 1 } };
-			}
-			else if (!dic.TryGetValue(name, out var index))
-			{
-				containerIndexes.Add(blockStart, 0);
-				dic.Add(name, 1);
+				registeredTypes.Add((container, "", prevPos, prevPos + 2));
+				prevPos += 2;
 			}
 			else
+				registeredTypes.Add((container, "", prevPos, pos));
+		}
+		else
+			registeredTypes.Add((container, "", prevPos, pos));
+		if (IsEnd())
+			return;
+		pos++;
+		if (IsEnd())
+			return;
+		if (lexems[pos].Type != LexemType.Operator)
+			ChangeNameAndGenerateError(0x001C, out name);
+		else if (OverloadableOperators.Contains(lexems[pos].String))
+			name = OperatorPrefix + lexems[pos].String;
+		else if (lexems[pos].String == "!=")
+			ChangeNameAndGenerateError(0x001D, out name);
+		else
+			ChangeNameAndGenerateError(0x001E, out name);
+		var t = registeredTypes[^1];
+		t.Name = name;
+		registeredTypes[^1] = t;
+		pos++;
+		if (IsEnd())
+			return;
+		if (IsCurrentLexemOther("("))
+		{
+			var start = pos;
+			pos++;
+			CloseBracket(ref pos, ")", ref errors);
+			if (pos - start > 2)
+				parameterLists.Add((container, name, start + 1, pos - 1));
+			if (pos >= lexems.Length)
 			{
-				containerIndexes.Add(blockStart, index);
-				dic[name]++;
+				GenerateUnexpectedEndError();
+				return;
 			}
-		});
+			else if (!((attributes & FunctionAttributes.New) == FunctionAttributes.Abstract ? IsCurrentLexemOther("\r\n")
+				: IsCurrentLexemOperator("=>") || IsCurrentLexemOther("{")
+				|| pos + 1 < lexems.Length && IsCurrentLexemOther("\r\n") && IsLexemOther(pos + 1, "{")))
+				GenerateMessage(0x000E, pos);
+		}
+		GetFigureBracketAndSetBlock(BlockType.Function, name, attributes,
+			() => SetFunctionBlock(attributes, name, container, blockStart));
+	}
+
+	private void SetFunctionBlock(FunctionAttributes attributes, String name, BlockStack container, int blockStart)
+	{
+		C.UserDefinedMethods.TryAdd(container, []);
+		var containerFunctions = C.UserDefinedMethods[container];
+		if (!containerFunctions.TryGetValue(name, out var nameFunctions))
+		{
+			nameFunctions = [];
+			containerFunctions.Add(name, nameFunctions);
+		}
+		if (containerFunctions.Sum(x => x.Value.Length) == CodeStyleRules.MaxFunctionsInClass
+			&& CreateVar(blocksToJump.FindLastIndex(x => container.TryPeek(out var block)
+			&& RedStarSoftLinq.Equals(x.Container, container.SkipLast(1)) && x.Name == block.Name), out var foundIndex) >= 0
+			&& lexems[blocksToJump[foundIndex].End - 2].String == nameof(Class))
+			GenerateMessage(0x8013, blocksToJump[foundIndex].End - 1, CodeStyleRules.MaxFunctionsInClass);
+		nameFunctions.Add(new(container.TryPeek(out var block)
+			&& block.BlockType is BlockType.Class or BlockType.Struct or BlockType.Interface or BlockType.Delegate
+			&& !EscapedOperators.Contains(name.ToString()) ? name : RandomVarName().ToNString(),
+			[], (new([new(BlockType.Primitive, "???", 1)]), NoBranches), attributes, [],
+			new("type", 0, []) { Extra = new NStarType(container, NoBranches) }));
+		blocksToJump.Add((container, nameof(Function), name, blockStart, pos));
+		if (!(C.UserDefinedFunctionIndexes.TryGetValue(container, out var containerIndexes)
+			&& actualFunctionIndexes.TryGetValue(container, out var dic)))
+		{
+			C.UserDefinedFunctionIndexes[container] = new() { { blockStart, 0 } };
+			actualFunctionIndexes[container] = new() { { name, 1 } };
+		}
+		else if (!dic.TryGetValue(name, out var index))
+		{
+			containerIndexes.Add(blockStart, 0);
+			dic.Add(name, 1);
+		}
+		else
+		{
+			containerIndexes.Add(blockStart, index);
+			dic[name]++;
+		}
 	}
 
 	private void Constructor()
@@ -888,15 +970,15 @@ public class LexemStream
 			prevPos++;
 		}
 		else
-			CheckKeywordAndGenerateError(0x0015, "public", "public access is under development");
+			CheckKeywordAndGenerateError(0x0015, "public");
 		return attributes;
 	}
 
-	private void CheckKeywordAndGenerateError(ushort code, String string_, String error)
+	private void CheckKeywordAndGenerateError(ushort code, String string_)
 	{
 		if (IsPrevPosLexemKeyword(string_))
 		{
-			GenerateMessage(code, prevPos, error);
+			GenerateMessage(code, prevPos);
 			prevPos++;
 		}
 	}

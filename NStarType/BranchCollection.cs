@@ -1,7 +1,7 @@
 ﻿namespace PL051.NStar;
 
 [DebuggerDisplay("{ToString()}")]
-public class BranchCollection : List<TreeBranch>
+public sealed class BranchCollection : List<TreeBranch>
 {
 	public BranchCollection() : base() { }
 
@@ -24,14 +24,14 @@ public class BranchCollection : List<TreeBranch>
 
 	public BranchCollection(G.IEnumerable<TreeBranch> collection) : base(collection) { }
 
-	public virtual void Add(String? key, TreeBranch item)
+	public void Add(String? key, TreeBranch item)
 	{
 		if (key is not null)
 			Keys.Add(key, _size);
 		Add(item);
 	}
 
-	public virtual void AddRange(BranchCollection collection)
+	public void AddRange(BranchCollection collection)
 	{
 		foreach (var item in collection.Keys)
 			Keys.Add(item.Key, item.Value + _size);
@@ -57,7 +57,7 @@ public class BranchCollection : List<TreeBranch>
 			return false;
 		if (Length != m.Length)
 			return false;
-		return this.Combine(m).All(x => x.Item1 == x.Item2);
+		return this.Combine(m).All(x => x.Item1.Equals(x.Item2));
 	}
 
 	public override int GetHashCode()
@@ -76,7 +76,7 @@ public class BranchCollection : List<TreeBranch>
 		return hash;
 	}
 
-	public virtual bool Remove(String key)
+	public bool Remove(String key)
 	{
 		if (Keys.TryGetValue(key, out var index))
 		{
@@ -87,13 +87,13 @@ public class BranchCollection : List<TreeBranch>
 		return false;
 	}
 
-	public virtual void Replace(BranchCollection collection)
+	public void Replace(BranchCollection collection)
 	{
 		Clear();
 		AddRange(collection);
 	}
 
-	public virtual bool TryAdd(String key, TreeBranch value)
+	public bool TryAdd(String key, TreeBranch value)
 	{
 		if (Keys.TryAdd(key, _size))
 		{
@@ -124,7 +124,7 @@ public readonly struct BranchCollectionEComparer : G.IEqualityComparer<BranchCol
 			return true;
 		for (var i = 0; i < x.Length && i < y.Length; i++)
 		{
-			if (x[i] != y[i])
+			if (!x[i].Equals(y[i]))
 				return false;
 		}
 		return true;
