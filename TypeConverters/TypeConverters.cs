@@ -1089,7 +1089,8 @@ public static class TypeConverters
 			return true;
 		}
 		if (C.UserDefinedTypes.TryGetValue(SplitType(sourceType.MainType), out var userDefinedType)
-			&& userDefinedType.BaseTypes[0] != NullType && TypesAreCompatible(C, userDefinedType.BaseTypes[0], destinationType,
+			&& !userDefinedType.BaseTypes[0].Equals(NullType)
+			&& TypesAreCompatible(C, userDefinedType.BaseTypes[0], destinationType,
 			out warning, srcExpr, out destExpr, out extraMessage))
 			return true;
 		if (!BuiltInMemberCollections.ImplicitConversions.TryGetValue(sourceType.MainType, out var containerConversions))

@@ -504,7 +504,7 @@ public partial class MainView : UserControl
 
 	<PropertyGroup>
 		<OutputType>Exe</OutputType>
-		<TargetFramework>net10.0</TargetFramework>
+		<TargetFramework>net11.0</TargetFramework>
 		<Nullable>enable</Nullable>
 " + (CodeStyleRules.MinimumFiles ? @"		<PublishSingleFile>true</PublishSingleFile>
 " : "") + @"	</PropertyGroup>

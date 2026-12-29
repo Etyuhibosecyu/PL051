@@ -150,11 +150,6 @@ public class OutdatedMethods : SortedDictionary<String, OutdatedMethodOverloads>
 {
 }
 
-[AttributeUsage(AttributeTargets.Constructor, AllowMultiple = false)]
-public class ImplicitConversionAttribute() : Attribute
-{
-}
-
 public interface IClass { }
 
 public interface IImitator

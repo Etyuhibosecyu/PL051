@@ -235,15 +235,15 @@ public sealed partial class SemanticTree
 			DestNStarType = NullType;
 		var powWarning = false;
 		if (branch[i].Name == "pow="
-			&& TypesAreCompatible(branch, ref errors, DestNStarType, LongLongType,
+			&& TypesAreCompatible(branch[i - 1], ref errors, DestNStarType, LongLongType,
 			out powWarning, subbranchValues[^2], out _, out _)
-			&& !powWarning && TypesAreCompatible(branch, ref errors, SrcNStarType, IntType, out powWarning, subbranchValues[^2],
-			out var adaptedSource, out _) && !powWarning && adaptedSource is not null)
+			&& !powWarning && TypesAreCompatible(branch[i - 2], ref errors, SrcNStarType, IntType,
+			out powWarning, subbranchValues[^2], out var adaptedSource, out _) && !powWarning && adaptedSource is not null)
 			subbranchValues[^2] = ((String)"(").AddRange(subbranchValues[^1]).AddRange(").").AddRange(nameof(MpzT.One.Power))
 				.Add('(').AddRange(adaptedSource).Add(')');
-		else if (branch[i].Name == "pow=" && TypesAreCompatible(branch, ref errors, DestNStarType, RealType,
+		else if (branch[i].Name == "pow=" && TypesAreCompatible(branch[i - 1], ref errors, DestNStarType, RealType,
 			out powWarning, subbranchValues[^2], out adaptedSource, out _) && adaptedSource is not null
-			&& TypesAreCompatible(branch, ref errors, SrcNStarType, RealType, out powWarning, subbranchValues[^2],
+			&& TypesAreCompatible(branch[i - 2], ref errors, SrcNStarType, RealType, out powWarning, subbranchValues[^2],
 			out adaptedSource, out _) && adaptedSource is not null)
 		{
 			SrcNStarType = RealType;
@@ -259,9 +259,9 @@ public sealed partial class SemanticTree
 			|| branch[i].Name.AsSpan() is "+=" or "-=" && TypeEqualsToPrimitive(SrcNStarType, nameof(TimeSpan))
 			&& TypeEqualsToPrimitive(DestNStarType, nameof(DateTime)))
 			branch[i].Extra = DestNStarType;
-		else if (srcBelowInt && (!TypesAreCompatible(branch, ref errors, IntType, SrcNStarType,
+		else if (srcBelowInt && (!TypesAreCompatible(branch[i - 2], ref errors, IntType, SrcNStarType,
 			out var notPowWarning, subbranchValues[^2], out adaptedSource, out var extraMessage) || adaptedSource is null)
-			|| !TypesAreCompatible(branch, ref errors, SrcNStarType, DestNStarType,
+			|| !TypesAreCompatible(branch[i - 2], ref errors, SrcNStarType, DestNStarType,
 			out notPowWarning, adaptedSource, out adaptedSource, out extraMessage) || adaptedSource is null)
 		{
 			var otherPos = branch[i].Pos;
@@ -380,7 +380,7 @@ public sealed partial class SemanticTree
 		if (branch[i - 1].Extra is not NStarType RightNStarType)
 			RightNStarType = NullType;
 		if (branch[i].Name.AsSpan() is "<<" or ">>" or "<<<" or ">>>"
-			&& (!TypesAreCompatible(branch, ref errors, RightNStarType, IntType,
+			&& (!TypesAreCompatible(branch[i - 1], ref errors, RightNStarType, IntType,
 			out var warning, subbranchValues[^1], out _, out _) || warning))
 		{
 			var otherPos = branch[i].Pos;
@@ -389,7 +389,7 @@ public sealed partial class SemanticTree
 			return DefaultNull;
 		}
 		else if (branch[i].Name.AsSpan() is "<<<" or ">>>"
-			&& (!TypesAreCompatible(branch, ref errors, LeftNStarType, LongLongType,
+			&& (!TypesAreCompatible(branch[i - 2], ref errors, LeftNStarType, LongLongType,
 			out warning, subbranchValues[^1], out _, out _) || warning))
 		{
 			var otherPos = branch[i].Pos;
@@ -478,13 +478,13 @@ public sealed partial class SemanticTree
 			RightNStarType = NullType;
 		if (!LeftNStarType.Equals(NullType) && !RightNStarType.Equals(NullType))
 		{
-			if (TypesAreCompatible(branch, ref errors, RightNStarType, LeftNStarType, out var warning, subbranchValues[^1],
+			if (TypesAreCompatible(branch[i - 1], ref errors, RightNStarType, LeftNStarType, out var warning, subbranchValues[^1],
 				out var destExpr, out _) && !warning && destExpr is not null)
 			{
 				RightNStarType = LeftNStarType;
 				subbranchValues[^1].Replace(destExpr);
 			}
-			else if (TypesAreCompatible(branch, ref errors, LeftNStarType, RightNStarType,
+			else if (TypesAreCompatible(branch[i - 2], ref errors, LeftNStarType, RightNStarType,
 				out warning, subbranchValues[^2], out destExpr, out _)
 				&& !warning && destExpr is not null)
 			{
@@ -610,7 +610,8 @@ public sealed partial class SemanticTree
 		var FunctionParameterNStarTypes = new NStarType[CallParameterNStarTypes.Length + 1];
 		var adaptedInnerResults = RedStarSoftLinq.FillArray(functions.Length,
 			_ => new String[CallParameterNStarTypes.Length + 1]);
-		var extraMessages = new String[CallParameterNStarTypes.Length + 1];
+		var extraMessages = RedStarSoftLinq.FillArray(functions.Length,
+			_ => new String[CallParameterNStarTypes.Length + 1]);
 		var callIndexes = new int[functions.Length];
 		var functionIndexes = new int[functions.Length];
 		var extentOffsets = new int[functions.Length];
@@ -655,7 +656,7 @@ public sealed partial class SemanticTree
 				var shiftedCallIndex = callIndexes[0]
 					- ((functions[0].Attributes & FunctionAttributes.Extent) != 0 || functionAsExtent ? 1 : 0);
 				otherPos = shiftedCallIndex >= 0 ? branch[shiftedCallIndex].Pos : branch.Parent![0].Pos;
-				GenerateMessage(ref errors, 0x4026, otherPos, extraMessages[callIndexes[0]],
+				GenerateMessage(ref errors, 0x4026, otherPos, extraMessages[0][callIndexes[0]],
 					callParameterNStarTypes[0][callIndexes[0]], FunctionParameterNStarTypes[functionIndexes[0]],
 					FunctionParameterNStarTypes[callIndexes[0]]);
 				return CallState.Types;
@@ -663,7 +664,7 @@ public sealed partial class SemanticTree
 			else if (callIndexes[0] < warnings.Length && warnings[callIndexes[0]])
 			{
 				otherPos = parameterPos[callIndexes[0]];
-				GenerateMessage(ref errors, 0x4027, otherPos, extraMessages[callIndexes[0]],
+				GenerateMessage(ref errors, 0x4027, otherPos, extraMessages[0][callIndexes[0]],
 					callParameterNStarTypes[0][callIndexes[0]], FunctionParameterNStarTypes[functionIndexes[0]]);
 				return CallState.Types;
 			}
@@ -807,9 +808,16 @@ public sealed partial class SemanticTree
 			for (var i = 0; i < combinedParameters.Length; i++)
 			{
 				var x = combinedParameters[i];
-				if (!TypesAreCompatible(branch, ref innerErrors, x.Item1, FunctionParameterNStarTypes[i] = x.Item2.Type,
+				TreeBranch? targetBranch;
+				if (i != 0 || !functionAsExtent && extentOffsets[j] != 1)
+					targetBranch = branch[i - extentOffsets[j] - (functionAsExtent ? 1 : 0)];
+				else if (branch.Parent is null || branch.Parent.Parent is null || branch.Parent.Parent.Length < 3)
+					targetBranch = branch;
+				else
+					targetBranch = branch.Parent.Parent[^3] ?? branch;
+				if (!TypesAreCompatible(targetBranch, ref innerErrors, x.Item1, FunctionParameterNStarTypes[i] = x.Item2.Type,
 					out warnings[functionIndexes[j] = callIndexes[j] = i], fullParameters[i],
-					out adaptedInnerResults[j][i]!, out extraMessages[i]!))
+					out adaptedInnerResults[j][i]!, out extraMessages[j][i]!))
 					return true;
 				if (i >= extentOffset && adaptedInnerResults[j][i] is null)
 					return true;
@@ -831,9 +839,9 @@ public sealed partial class SemanticTree
 			for (var i = 0; i < combinedParameters.Length; i++)
 			{
 				var x = combinedParameters[i];
-				if (!TypesAreCompatible(branch, ref innerErrors, x, Parameters[^1].Type,
+				if (!TypesAreCompatible(branch[i], ref innerErrors, x, Parameters[^1].Type,
 					out warnings[callIndexes[j] = functionIndexes[j] + i], fullParameters[callIndexes[j]],
-					out adaptedInnerResults[j][callIndexes[j]]!, out extraMessages[callIndexes[j]]!)
+					out adaptedInnerResults[j][callIndexes[j]]!, out extraMessages[j][callIndexes[j]]!)
 					&& (callIndexes[j] < extentOffset || adaptedInnerResults[j][callIndexes[j]] is not null))
 					return true;
 				if (!x.Equals(Parameters[^1].Type))
@@ -1150,7 +1158,7 @@ public sealed partial class SemanticTree
 				ConstantValue);
 				return [];
 			}
-			else if (!TypesAreCompatible(branch, ref errors, ValueNStarType, NStarType,
+			else if (!TypesAreCompatible(branch[^1], ref errors, ValueNStarType, NStarType,
 				out var warning, expr, out _, out var extraMessage)
 				|| warning)
 			{
@@ -1331,13 +1339,13 @@ public sealed partial class SemanticTree
 			else if (!(CallParameterNStarTypes.Length
 				>= Parameters.Count(y => (y.Attributes & ParameterAttributes.Optional) == 0)
 				&& CallParameterNStarTypes.Combine(Parameters)
-				.All((x, i) => TypesAreCompatible(branch, ref innerErrors, x.Item1,
+				.All((x, i) => TypesAreCompatible(branch[i], ref innerErrors, x.Item1,
 				FunctionParameterNStarTypes[i] = x.Item2.Type, out warnings[constructorIndex = callIndex = i],
 				parameters[i], out adaptedInnerResults[0][i]!, out extraMessages[i]!) && adaptedInnerResults[0][i] is not null))
 				&& !((Parameters[^1].Attributes & ParameterAttributes.Params) == ParameterAttributes.Params
 				&& callIndex == Parameters.Length - 1
 				&& CallParameterNStarTypes.Skip(constructorIndex = callIndex)
-				.All((x, i) => TypesAreCompatible(branch, ref innerErrors, x, Parameters[^1].Type,
+				.All((x, i) => TypesAreCompatible(branch[i], ref innerErrors, x, Parameters[^1].Type,
 				out warnings[callIndex = constructorIndex + i],
 				parameters[callIndex], out adaptedInnerResults[0][callIndex]!, out extraMessages[callIndex]!)
 				&& adaptedInnerResults[0][callIndex] is not null)))
@@ -1374,14 +1382,14 @@ public sealed partial class SemanticTree
 			else if (!(CallParameterNStarTypes.Length
 				>= Parameters.Count(y => (y.Attributes & ParameterAttributes.Optional) == 0)
 				&& CallParameterNStarTypes.Combine(Parameters).All((x, i) =>
-				TypesAreCompatible(branch, ref innerErrors, x.Item1, FunctionParameterNStarTypes[i] = x.Item2.Type,
+				TypesAreCompatible(branch[i], ref innerErrors, x.Item1, FunctionParameterNStarTypes[i] = x.Item2.Type,
 				out warnings[constructorIndexes[j] = callIndexes[j] = i], parameters[i].Copy(),
 				out adaptedInnerResults[j][i]!, out extraMessages[i]!) && adaptedInnerResults[j][i] is not null)
 				&& CallParameterNStarTypes.Length <= Parameters.Length)
 				&& !((Parameters[^1].Attributes & ParameterAttributes.Params) == ParameterAttributes.Params
 				&& callIndexes[j] == Parameters.Length - 1
 				&& CallParameterNStarTypes.Skip(constructorIndexes[j] = callIndexes[j])
-				.All((x, i) => TypesAreCompatible(branch, ref innerErrors, x, Parameters[^1].Type,
+				.All((x, i) => TypesAreCompatible(branch[i], ref innerErrors, x, Parameters[^1].Type,
 				out warnings[callIndexes[j] = constructorIndexes[j] + i],
 				parameters[callIndexes[j]], out adaptedInnerResults[j][callIndexes[j]]!, out extraMessages[callIndexes[j]]!)
 				&& adaptedInnerResults[j][callIndexes[j]] is not null)))
@@ -2344,7 +2352,7 @@ public sealed partial class SemanticTree
 			if (branch[^1].Extra is not NStarType NStarType)
 				branch.Extra = NullType;
 			else if (branch.Extra is NStarType BranchNStarType && branch.Parent.Name != ReturnString
-				&& (!TypesAreCompatible(branch, ref errors, NStarType, BranchNStarType, out var warning,
+				&& (!TypesAreCompatible(branch[^1], ref errors, NStarType, BranchNStarType, out var warning,
 				[], out _, out var extraMessage)
 				|| warning))
 			{
@@ -2376,7 +2384,7 @@ public sealed partial class SemanticTree
 		if (branch[0][0].Extra is not NStarType ItemNStarType || ItemNStarType.Equals(NullType))
 			branch[0][0].Extra = ItemNStarType = IntType;
 		NStarType TargetNStarType = new(IEnumerableBlockStack, [new("type", 0, []) { Extra = ItemNStarType }]);
-		if (!TypesAreCompatible(branch, ref errors, CollectionNStarType, TargetNStarType,
+		if (!TypesAreCompatible(branch[1], ref errors, CollectionNStarType, TargetNStarType,
 			out var warning, parsedCollection, out _, out var extraMessage) || warning)
 		{
 			var otherPos = branch[0][0].Pos;
@@ -2505,8 +2513,8 @@ public sealed partial class SemanticTree
 			}
 			result.AddRange(Abstract);
 		}
-		else if (branch.Container.Length == 0 || branch.Container.Peek().BlockType
-			is not (BlockType.Class or BlockType.Struct or BlockType.Interface))
+		else if (!branch.Container.TryPeek(out block)
+			|| block.BlockType is not (BlockType.Class or BlockType.Struct or BlockType.Interface))
 		{
 			// Do nothing
 		}
@@ -3304,7 +3312,7 @@ public sealed partial class SemanticTree
 					constantsDepth = localConstantsDepth;
 					return "_";
 				}
-				else if (!TypesAreCompatible(branch, ref errors, value.GetNStarType(),
+				else if (!TypesAreCompatible(constant.Value.DefaultValue, ref errors, value.GetNStarType(),
 					CreateVar(constant.Value.NStarType, out var NStarType), out var warning,
 					value.ToString(true, true), out var adaptedSource, out var extraMessage)
 					|| warning || adaptedSource is null)
@@ -3697,7 +3705,7 @@ public sealed partial class SemanticTree
 			result.AddRange(List(branch[index], out innerErrors));
 			var wrongParameterIndex = branch[index].Elements.Combine(DelegateNStarType.ExtraTypes.Skip(1))
 				.FindIndex(x => x.Item1.Extra is not NStarType ParameterNStarType2
-				|| !TypesAreCompatible(branch, ref innerErrors, ParameterNStarType = ParameterNStarType2,
+				|| !TypesAreCompatible(x.Item1, ref innerErrors, ParameterNStarType = ParameterNStarType2,
 				CallNStarType = x.Item2.Name == "type"
 				&& x.Item2.Extra is NStarType NStarType ? NStarType : NullType,
 				out var warning, [], out var destExpr, out _) || warning || destExpr is not null && destExpr.Length != 0);
@@ -4208,7 +4216,7 @@ public sealed partial class SemanticTree
 		if (branch.Extra is NStarType OuterNStarType2 && OuterNStarType2.MainType.Equals(RecursiveBlockStack)
 			&& OuterNStarType2.ExtraTypes.Length == 1 && OuterNStarType2.ExtraTypes[0].Name == "type"
 			&& OuterNStarType2.ExtraTypes[0].Extra is NStarType RestrictionNStarType
-			&& (!TypesAreCompatible(branch, ref errors, NStarType, RestrictionNStarType, out var warning, [], out _, out _)
+			&& (!TypesAreCompatible(branch[0], ref errors, NStarType, RestrictionNStarType, out var warning, [], out _, out _)
 			|| warning))
 		{
 			var otherPos = branch.FirstPos;
@@ -4603,7 +4611,7 @@ public sealed partial class SemanticTree
 				return DefaultNull;
 			}
 			else if (trivialIndex
-				&& (!TypesAreCompatible(branch, ref errors, IndexNStarType, IndexType,
+				&& (!TypesAreCompatible(branch[index][i], ref errors, IndexNStarType, IndexType,
 				out var warning, x, out var destExpr, out var extraMessage) || warning || destExpr is null))
 			{
 				var otherPos = branch[index].Pos;
@@ -4615,7 +4623,7 @@ public sealed partial class SemanticTree
 				new(BlockType.Namespace, CollectionsName, 1), new(BlockType.Class, nameof(Dictionary<,>), 1)])))
 				&& CollectionNStarType.ExtraTypes.Length == 2
 				&& CollectionNStarType.ExtraTypes[0].Extra is NStarType KeyNStarType
-				&& (!TypesAreCompatible(branch, ref errors, IndexNStarType, KeyNStarType,
+				&& (!TypesAreCompatible(branch[index][i], ref errors, IndexNStarType, KeyNStarType,
 				out warning, x, out destExpr, out extraMessage) || warning || destExpr is null))
 			{
 				var otherPos = branch[index].Pos;
@@ -4626,7 +4634,7 @@ public sealed partial class SemanticTree
 				new(BlockType.Namespace, UnsafeName, 1), new(BlockType.Class, nameof(FuncDictionary<,>), 1)]))
 				&& CollectionNStarType.ExtraTypes.Length == 2
 				&& CollectionNStarType.ExtraTypes[0].Extra is NStarType FuncKeyNStarType
-				&& (!TypesAreCompatible(branch, ref errors, IndexNStarType, FuncKeyNStarType,
+				&& (!TypesAreCompatible(branch[index][i], ref errors, IndexNStarType, FuncKeyNStarType,
 				out warning, x, out destExpr, out extraMessage) || warning || destExpr is null))
 			{
 				var otherPos = branch[index].Pos;
@@ -4637,7 +4645,7 @@ public sealed partial class SemanticTree
 			else if (CollectionNStarType.MainType.Equals(FuncBlockStack)
 				&& CollectionNStarType.ExtraTypes.Length == 2
 				&& CollectionNStarType.ExtraTypes[1].Extra is NStarType FuncParamNStarType
-				&& (!TypesAreCompatible(branch, ref errors, IndexNStarType, FuncParamNStarType,
+				&& (!TypesAreCompatible(branch[index][i], ref errors, IndexNStarType, FuncParamNStarType,
 				out warning, x, out destExpr, out extraMessage) || warning || destExpr is null))
 			{
 				var otherPos = branch[index].Pos;
@@ -4689,9 +4697,9 @@ public sealed partial class SemanticTree
 			boolTuple = false;
 			if (TypeEqualsToPrimitive(CollectionNStarType, "list", false))
 				return true;
-			if (CollectionNStarType.ExtraTypes.Length == 1 && TypesAreCompatible(branch, ref errors, CollectionNStarType,
-				new(IEnumerableBlockStack, CollectionNStarType.ExtraTypes),
-				out var warning, null, out _, out _) && !warning)
+			if (CollectionNStarType.ExtraTypes.Length == 1
+				&& TypesAreCompatible(branch[index - 1], ref errors, CollectionNStarType,
+				new(IEnumerableBlockStack, CollectionNStarType.ExtraTypes), out var warning, null, out _, out _) && !warning)
 				return true;
 			if (TypeEqualsToPrimitive(CollectionNStarType, TupleName, false)
 				&& (CollectionNStarType.ExtraTypes.AllEqual() || CollectionNStarType.ExtraTypes.Length == 2
@@ -4714,7 +4722,7 @@ public sealed partial class SemanticTree
 				return false;
 			if (!FirstNStarType.Equals(SecondInnerNStarType))
 				return false;
-			return TypesAreCompatible(branch, ref errors, CollectionNStarType,
+			return TypesAreCompatible(branch[index - 1], ref errors, CollectionNStarType,
 				new(BaseIndexableBlockStack, CollectionNStarType.ExtraTypes),
 				out warning, null, out _, out _) && !warning;
 		}
@@ -5326,7 +5334,7 @@ public sealed partial class SemanticTree
 					"the lambda translation");
 				return result.AddRange(DefaultNull);
 			}
-			else if (!TypesAreCompatible(branch, ref errors, ValueNStarType, ReturnNStarType,
+			else if (!TypesAreCompatible(branch[1], ref errors, ValueNStarType, ReturnNStarType,
 				out var warning, innerResult, out _, out var extraMessage) || warning)
 			{
 				GenerateMessage(ref errors, 0x4014, branch[^1].Pos, extraMessage!, ValueNStarType, ReturnNStarType,
@@ -5654,10 +5662,10 @@ public sealed partial class SemanticTree
 				{
 					// Do nothing
 				}
-				else if (TypesAreCompatible(branch, ref errors, ReturnNStarType, extraToReturn.Value,
+				else if (TypesAreCompatible(x, ref errors, ReturnNStarType, extraToReturn.Value,
 					out var warning, parsed, out var destExpr, out _) && !warning && destExpr is not null)
 					parsed = destExpr;
-				else if (!initialExtra && TypesAreCompatible(branch, ref errors, extraToReturn.Value, ReturnNStarType,
+				else if (!initialExtra && TypesAreCompatible(x, ref errors, extraToReturn.Value, ReturnNStarType,
 					out warning, parsed.Copy(), out destExpr, out _) && !warning && destExpr == parsed)
 					extraToReturn = ReturnNStarType;
 				else
@@ -5915,9 +5923,9 @@ public sealed partial class SemanticTree
 				return @default;
 			}
 		}
-		else if (!TypesAreCompatible(branch, ref errors, LeftNStarType, resultType, out var warning, subbranchValues[^2],
+		else if (!TypesAreCompatible(branch[i - 2], ref errors, LeftNStarType, resultType, out var warning, subbranchValues[^2],
 			out var destExpr, out _) || warning
-			|| !TypesAreCompatible(branch, ref errors, RightNStarType, resultType, out warning, subbranchValues[^1],
+			|| !TypesAreCompatible(branch[i - 1], ref errors, RightNStarType, resultType, out warning, subbranchValues[^1],
 			out var destExpr2, out _) || warning)
 		{
 			GenerateMessage(ref errors, 0x4006, branch[i].Pos, branch[i].Name,
@@ -6283,7 +6291,7 @@ public sealed partial class SemanticTree
 			else if (LeftNStarType.MainType.Equals(RecursiveBlockStack)
 				&& (LeftNStarType.ExtraTypes.Length != 1
 				|| LeftNStarType.ExtraTypes[0].Name == "type" && LeftNStarType.ExtraTypes[0].Extra is NStarType RestrictionType
-				&& TypesAreCompatible(branch, ref errors, SingleNStarType, RestrictionType,
+				&& TypesAreCompatible(branch[i - 1][0], ref errors, SingleNStarType, RestrictionType,
 				out var warning, [], out _, out _) && !warning))
 			{
 				var typeName = Type(ref SingleNStarType, branch, ref errors);
@@ -6314,13 +6322,13 @@ public sealed partial class SemanticTree
 			RightNStarType = NullType;
 		if (!LeftNStarType.Equals(NullType) && !RightNStarType.Equals(NullType))
 		{
-			if (TypesAreCompatible(branch, ref errors, RightNStarType, LeftNStarType, out var warning, subbranchValues[^1],
+			if (TypesAreCompatible(branch[i - 1], ref errors, RightNStarType, LeftNStarType, out var warning, subbranchValues[^1],
 				out var destExpr, out _) && !warning && destExpr is not null)
 			{
 				RightNStarType = LeftNStarType;
 				subbranchValues[^1].Replace(destExpr);
 			}
-			else if (TypesAreCompatible(branch, ref errors, LeftNStarType, RightNStarType,
+			else if (TypesAreCompatible(branch[i - 2], ref errors, LeftNStarType, RightNStarType,
 				out warning, subbranchValues[^2], out destExpr, out _)
 				&& !warning && destExpr is not null)
 			{
@@ -6457,7 +6465,7 @@ public sealed partial class SemanticTree
 				&& Restrictions[x].RestrictionType.ExtraTypes[0].Name == "type"
 				&& Restrictions[x].RestrictionType.ExtraTypes[0].Extra is NStarType DestinationNStarType))
 				continue;
-			if (TypesAreCompatible(branch, ref errors, SourceNStarType, DestinationNStarType,
+			if (TypesAreCompatible(branch[x][0], ref errors, SourceNStarType, DestinationNStarType,
 				out var warning, [], out _, out _) && !warning)
 				continue;
 			String restrictionName = default!;
@@ -6465,7 +6473,7 @@ public sealed partial class SemanticTree
 				&& containerTempTypes.Find(y => Restrictions[x].RestrictionType.ExtraTypes[0].Pos >= y.StartPos
 				&& Restrictions[x].RestrictionType.ExtraTypes[0].Pos < y.EndPos)
 				is var found && (restrictionName = found.Name) is not null, out _)
-				&& TypesAreCompatible(branch, ref errors, SourceNStarType, ReplaceExtraType(DestinationNStarType,
+				&& TypesAreCompatible(branch[x][0], ref errors, SourceNStarType, ReplaceExtraType(DestinationNStarType,
 				C.GetNStarReplacementPatterns([restrictionName],
 				[new(new(new Block(BlockType.Extra, restrictionName, 1)), NoBranches)],
 				[SourceNStarType]).FirstOrDefault()), out warning, [], out _, out _) && !warning)
@@ -6557,7 +6565,7 @@ public sealed partial class SemanticTree
 				}
 				else if (CallRestrictions.Extra is not NStarType NStarType)
 					throw new InvalidOperationException();
-				else if (!TypesAreCompatible(branch, ref errors, NStarType, property.Value.NStarType,
+				else if (!TypesAreCompatible(CallRestrictions, ref errors, NStarType, property.Value.NStarType,
 					out var warning, parsedRestriction, out _, out var extraMessage) || warning)
 				{
 					var otherPos = CallRestrictions.Pos;
@@ -6577,7 +6585,7 @@ public sealed partial class SemanticTree
 				AddRange(ref errors, innerErrors);
 				if (CallRestrictions.Extra is not NStarType NStarType)
 					throw new InvalidOperationException();
-				if (!TypesAreCompatible(branch, ref errors, NStarType, RestrictionType,
+				if (!TypesAreCompatible(CallRestrictions, ref errors, NStarType, RestrictionType,
 					out var warning, parsedRestriction, out _, out var extraMessage) || warning)
 				{
 					var otherPos = CallRestrictions.Pos;
@@ -6615,7 +6623,7 @@ public sealed partial class SemanticTree
 					result.AddRange(", ");
 				if (CallRestrictions[index].Extra is not NStarType NStarType)
 					throw new InvalidOperationException();
-				if (!TypesAreCompatible(branch, ref errors, NStarType, Restrictions[index].RestrictionType,
+				if (!TypesAreCompatible(CallRestrictions[index], ref errors, NStarType, Restrictions[index].RestrictionType,
 					out var warning, parsedRestriction, out _, out var extraMessage) || warning)
 				{
 					var otherPos = CallRestrictions[index].Pos;
@@ -6678,7 +6686,7 @@ public sealed partial class SemanticTree
 				}
 				else if (CallRestrictions[index].Extra is not NStarType NStarType)
 					throw new InvalidOperationException();
-				else if (!TypesAreCompatible(branch, ref errors, NStarType, property.NStarType,
+				else if (!TypesAreCompatible(CallRestrictions[index], ref errors, NStarType, property.NStarType,
 					out var warning, parsedRestriction, out _, out var extraMessage) || warning)
 				{
 					var otherPos = CallRestrictions[index].Pos;
@@ -6704,7 +6712,7 @@ public sealed partial class SemanticTree
 			&& IsNumeric(leftPrimitiveType = LeftNStarType.MainType.Peek().Name.ToString())
 			&& TypeIsPrimitive(RightNStarType.MainType) && IsNumeric(RightNStarType.MainType.Peek().Name.AsSpan()))
 			|| leftPrimitiveType is LongLongTypeName or UnsignedLongLongTypeName
-			&& (!TypesAreCompatible(branch, ref errors, RightNStarType, IntType,
+			&& (!TypesAreCompatible(branch[i - 1], ref errors, RightNStarType, IntType,
 			out var warning, subbranchValues[^1], out _, out _) || warning))
 		{
 			GenerateMessage(ref errors, 0x4006, branch[i].Pos, branch[i].Name,
@@ -6877,7 +6885,7 @@ public sealed partial class SemanticTree
 			if (parameterTypes[@params ? ^1 : i].Extra is NStarType DestinationType
 				&& (x.Extra is not NStarType SourceType
 				|| i >= parameterTypes.Length - 1 && @params && GetSubtype(C, SourceType).Equals(DestinationType)
-				|| !(!TypesAreCompatible(branch, ref errors, SourceType, DestinationType, out var warning, [], out _, out _)
+				|| !(!TypesAreCompatible(x, ref errors, SourceType, DestinationType, out var warning, [], out _, out _)
 				|| warning || name.StartsWith(nameof(branch.Add)) && GetListType(SourceType).Equals(DestinationType)
 				|| DestinationType.MainType.TryPeek(out var block) && block.Name.Contains("Number"))))
 			{
@@ -6955,8 +6963,8 @@ public sealed partial class SemanticTree
 			}
 			result.AddRange(Abstract);
 		}
-		else if (container.Length == 0 || container.Peek().BlockType
-			is not (BlockType.Class or BlockType.Struct or BlockType.Interface))
+		else if (!branch.Container.TryPeek(out block)
+			|| block.BlockType is not (BlockType.Class or BlockType.Struct or BlockType.Interface))
 		{
 			// Do nothing
 		}
@@ -7072,7 +7080,7 @@ public sealed partial class SemanticTree
 			ValidateStatic(constructorTop, constructorCore);
 			return result.AddRange(DefaultNull + ';');
 		}
-		else if (!TypesAreCompatible(branch, ref errors, ValueNStarType, NStarType,
+		else if (!TypesAreCompatible(branch[^1], ref errors, ValueNStarType, NStarType,
 			out var warning, expr, out _, out var extraMessage) || warning)
 		{
 			GenerateMessage(ref errors, 0x4014, branch[^1].Pos, extraMessage!, ValueNStarType, NStarType,
@@ -7330,7 +7338,7 @@ public sealed partial class SemanticTree
 				result.AddRange(expr).Add(';');
 			return result.AddRange("return;}");
 		}
-		else if (!TypesAreCompatible(branch, ref errors, ExprNStarType, parsingFunctions[^1].Value.ReturnNStarType,
+		else if (!TypesAreCompatible(branch[0], ref errors, ExprNStarType, parsingFunctions[^1].Value.ReturnNStarType,
 			out var warning, expr, out var adapterExpr, out var extraMessage))
 		{
 			GenerateMessage(ref errors, 0x402B, otherPos, extraMessage!, ExprNStarType,
@@ -7437,7 +7445,7 @@ public sealed partial class SemanticTree
 				return DefaultNull;
 			if (i == 0)
 				ReturnNStarType = NStarType;
-			else if (TypesAreCompatible(branch, ref errors, ReturnNStarType, NStarType,
+			else if (TypesAreCompatible(x[^1], ref errors, ReturnNStarType, NStarType,
 				out var warning, prevCaseResult.Copy(), out var outExpr, out _)
 				&& !warning && outExpr is not null && (i == 1 || prevCaseResult == outExpr))
 			{
@@ -7455,7 +7463,7 @@ public sealed partial class SemanticTree
 				branch.Extra = NullType;
 				return DefaultNull;
 			}
-			else if (TypesAreCompatible(branch, ref errors, NStarType, ReturnNStarType,
+			else if (TypesAreCompatible(x[^1], ref errors, NStarType, ReturnNStarType,
 				out warning, caseResult, out outExpr, out var extraMessage)
 				&& !warning && outExpr is not null)
 			{
@@ -7511,7 +7519,7 @@ public sealed partial class SemanticTree
 				branch.Extra = NullType;
 				return DefaultNull;
 			}
-			else if (!TypesAreCompatible(branch, ref errors, SrcKeyNStarType, DestKeyNStarType,
+			else if (!TypesAreCompatible(branch[0], ref errors, SrcKeyNStarType, DestKeyNStarType,
 				out var warning, subbranchValues[^2], out _, out var extraMessage) || warning)
 			{
 				var otherPos = branch[i].Pos;
@@ -7522,7 +7530,7 @@ public sealed partial class SemanticTree
 				branch.Extra = NullType;
 				return DefaultNull;
 			}
-			else if (!TypesAreCompatible(branch, ref errors, SrcValueNStarType, DestValueNStarType,
+			else if (!TypesAreCompatible(branch[1], ref errors, SrcValueNStarType, DestValueNStarType,
 				out warning, subbranchValues[^1], out _, out extraMessage) || warning)
 			{
 				var otherPos = branch[i].Pos;
@@ -7572,7 +7580,7 @@ public sealed partial class SemanticTree
 			if (branch.Parent is not null && branch.Parent.Name == ReturnString && branch.Parent.Parent is not null
 				&& branch.Parent.Parent.Name == nameof(Main) && branch.Parent.Parent.Parent is null)
 				branch[i].Extra = ResultNStarType = LeftNStarType;
-			else if (TypesAreCompatible(branch, ref errors, LeftNStarType, RightNStarType, out var warning, subbranchValues[^3],
+			else if (TypesAreCompatible(branch[i - 2], ref errors, LeftNStarType, RightNStarType, out var warning, subbranchValues[^3],
 				out var destExpr, out _)
 				&& !warning && destExpr is not null)
 			{
@@ -7580,7 +7588,7 @@ public sealed partial class SemanticTree
 				if (!ReferenceEquals(subbranchValues[^3], destExpr))
 					subbranchValues[^3].Replace(destExpr);
 			}
-			else if (TypesAreCompatible(branch, ref errors, RightNStarType, LeftNStarType,
+			else if (TypesAreCompatible(branch[i - 1], ref errors, RightNStarType, LeftNStarType,
 				out warning, subbranchValues[^1], out destExpr, out _) && !warning && destExpr is not null)
 			{
 				branch[i].Extra = ResultNStarType = LeftNStarType;
@@ -7637,14 +7645,14 @@ public sealed partial class SemanticTree
 			if (branch.Parent is not null && branch.Parent.Name == ReturnString && branch.Parent.Parent is not null
 				&& branch.Parent.Parent.Name == nameof(Main) && branch.Parent.Parent.Parent is null)
 				branch[i].Extra = LeftNStarType;
-			else if (TypesAreCompatible(branch, ref errors, LeftNStarType, NStarType3,
+			else if (TypesAreCompatible(branch[i - 2], ref errors, LeftNStarType, NStarType3,
 				out var warning, subbranchValues[^3], out var outExpr, out _) && !warning && outExpr is not null)
 			{
 				branch[i].Extra = NStarType3;
 				if (!ReferenceEquals(subbranchValues[^3], outExpr))
 					subbranchValues[^3].Replace(outExpr);
 			}
-			else if (TypesAreCompatible(branch, ref errors, NStarType3, LeftNStarType,
+			else if (TypesAreCompatible(branch[i - 1], ref errors, NStarType3, LeftNStarType,
 				out warning, subbranchValues[^1], out outExpr, out _) && !warning && outExpr is not null)
 			{
 				branch[i].Extra = LeftNStarType;
@@ -7922,9 +7930,10 @@ public sealed partial class SemanticTree
 		var @namespace = new BlockStack(type.MainType.Take(typeIndex)).ToString();
 		if (!C.ExplicitlyConnectedNamespaces.Contains(@namespace) && !Namespaces.Contains(@namespace)
 			&& !IONamespaces.Contains(@namespace) && !ImportedNamespaces.Contains(@namespace))
-			result.AddRange(TypeMapping(new BlockStack(type.MainType.Skip(type.MainType.FindLastIndex(x =>
-				x.BlockType is not (BlockType.Namespace or BlockType.Class or BlockType.Struct
-				or BlockType.Interface or BlockType.Delegate)) + 1)).ToString()));
+			result.AddRange(TypeMapping(String.Join('.', new BlockStack(type.MainType.Skip(type.MainType
+				.FindLastIndex(x => x.BlockType is not (BlockType.Namespace or BlockType.Class or BlockType.Struct
+				or BlockType.Interface or BlockType.Delegate)) + 1))
+				.ToArray(x => EscapedKeywords.Contains(x.Name) ? "@" + x.Name : x.Name))));
 		else
 			result.AddRange(TypeMapping(new BlockStack(type.MainType.Skip(typeIndex))
 			.ToString()));
@@ -8272,7 +8281,7 @@ public sealed partial class SemanticTree
 			}
 			var adaptedItemName = new String[sourceType.ExtraTypes.Length];
 			if (!sourceType.ExtraTypes.All((x, index) => x.Name == "type" && x.Extra is NStarType ValueType
-				&& TypesAreCompatible(branch, ref innerErrors, ValueType, subtype, out var innerWarning,
+				&& TypesAreCompatible(x, ref innerErrors, ValueType, subtype, out var innerWarning,
 				itemName[index], out adaptedItemName[index]!, out _) && !innerWarning
 				|| x.Length == 0 && int.TryParse(x.Name.AsSpan(), out _)))
 			{
@@ -8298,7 +8307,7 @@ public sealed partial class SemanticTree
 			destExpr.AddRange(".ToList()");
 			if (RedStarSoftLinq.Equals(itemName, adaptedItemName))
 				return true;
-			if (!TypesAreCompatible(branch, ref errors, ItemNStarType, subtype, out warning,
+			if (!TypesAreCompatible(sourceType.ExtraTypes[0], ref errors, ItemNStarType, subtype, out warning,
 				new(lambdaVarName), out var adaptedLambdaVarName, out _) || warning || adaptedLambdaVarName is null)
 			{
 				AddRange(ref errors, innerErrors);
@@ -8308,6 +8317,67 @@ public sealed partial class SemanticTree
 			destExpr.Add('.').AddRange(nameof(RedStarSoftLinq.ToList)).Add('(').AddRange(lambdaVarName).AddRange(" => ");
 			destExpr.AddRange(adaptedLambdaVarName).Add(')');
 			return true;
+		}
+		if (C.UserDefinedConstructors.TryGetValue(destinationType.MainType, out var constructors))
+		{
+			List<int> matches = [];
+			var warnings = new bool[constructors.Length];
+			var destExprs = new String?[constructors.Length];
+			for (var i = 0; i < constructors.Length; i++)
+			{
+				var x = constructors[i];
+				if (x.Parameters.Length == 1 && x.CustomAttributes.Contains(ImplicitConversionAttributeType)
+					&& TypesAreCompatible(branch, ref errors, sourceType, x.Parameters[0].Type,
+					out warnings[i], srcExpr?.Copy(), out destExprs[i], out _))
+				{
+					destExprs[i]?.Insert("new(").Add(')');
+					matches.Add(i);
+				}
+			}
+			var matchedValues = matches.ToList(i => (warnings[i], destExprs[i], constructors[i]));
+			if (matchedValues.All(x => x.Item1))
+			{
+				if (matchedValues.Length == 1)
+				{
+					warning = true;
+					destExpr = matchedValues[0].Item2;
+					return true;
+				}
+				destExpr = DefaultNull;
+				if (TypeConverters.TypesAreCompatible(C, sourceType, destinationType,
+					out var warning2, srcExpr, out var destExpr2, out var extraMessage2))
+				{
+					warning = warning2;
+					destExpr = destExpr2;
+					extraMessage = extraMessage2;
+					return true;
+				}
+				return false;
+			}
+			matchedValues.FilterInPlace(x => !x.Item1);
+			if (matchedValues.Length == 1 || matchedValues.Any(x => x.Item3.Parameters[0].Type.Equals(sourceType)))
+			{
+				branch.Replace(new(nameof(Hypername),
+					[new("new type", branch.Pos, branch.Container) { Extra = destinationType },
+					new(nameof(ConstructorCall), new(branch))], branch.Container));
+				destExpr = matchedValues[0].Item2;
+				return true;
+			}
+			else
+			{
+				destExpr = DefaultNull;
+				extraMessage = $"there is more than one conversion from the type \"{sourceType}\" to the type \""
+					+ destinationType + "\"";
+				if (TypeConverters.TypesAreCompatible(C, sourceType, destinationType,
+					out var warning2, srcExpr, out var destExpr2, out var extraMessage2))
+				{
+					warning = warning2;
+					destExpr = destExpr2;
+					extraMessage = extraMessage2;
+					return true;
+				}
+				return false;
+			}
 		}
 		return TypeConverters.TypesAreCompatible(C, sourceType, destinationType, out warning, srcExpr, out destExpr,
 			out extraMessage);
@@ -8772,7 +8842,7 @@ public sealed partial class SemanticTree
 				result.AddRange(", ");
 			if (TryReadValue(branch[i].Name, out var value))
 			{
-				if (!TypesAreCompatible(branch, ref errors, value.GetNStarType(), BoolType,
+				if (!TypesAreCompatible(branch[i], ref errors, value.GetNStarType(), BoolType,
 					out var warning, value.ToString(true, true), out var destExpr, out _) || warning || destExpr is null)
 				{
 					var otherPos = branch[i].Pos;
@@ -8787,7 +8857,7 @@ public sealed partial class SemanticTree
 			{
 				var parsed = ParseAction(branch[i].Name)(branch[i], out var innerErrors);
 				if (branch[i].Extra is not NStarType NStarType
-					|| !TypesAreCompatible(branch, ref errors, NStarType, BoolType,
+					|| !TypesAreCompatible(branch[i], ref errors, NStarType, BoolType,
 					out var warning, parsed, out var destExpr, out _) || warning || destExpr is null)
 				{
 					var otherPos = branch[i].Pos;

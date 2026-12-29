@@ -160,9 +160,9 @@ public sealed class BuiltInMemberCollections
 	/// </summary>
 	public TypeSortedList<TypeVariables> Variables { get; } = [];
 
-	public static ImmutableSortedSet<String> Namespaces { get; } = ImmutableSortedSet.Create<String>(SystemName, SystemCollections, SystemText, SystemThreading);
+	public static ImmutableSortedSet<string> Namespaces { get; } = [SystemName, SystemCollections, SystemText, SystemThreading];
 
-	public static ImmutableSortedSet<String> IONamespaces { get; } = ImmutableSortedSet.Create<String>(SystemGUI, SystemIO, SystemNet);
+	public static ImmutableSortedSet<string> IONamespaces { get; } = [SystemGUI, SystemIO, SystemNet];
 
 	public static G.HashSet<String> ImportedNamespaces { get; } = [];
 
@@ -262,6 +262,7 @@ public sealed class BuiltInMemberCollections
 		{ (SystemName, nameof(RedStarRemoveDoubles)), typeof(RedStarRemoveDoubles) },
 		{ (SystemName, nameof(Span<>)), typeof(Span<>) },
 		{ (SystemName, nameof(SystemException)), typeof(SystemException) },
+		{ (SystemAttributes, nameof(Attribute)), typeof(Attribute) },
 		{ (SystemAttributes, nameof(ImplicitConversionAttribute)), typeof(ImplicitConversionAttribute) },
 		{ (SystemCollections, nameof(Chain)), typeof(Chain) },
 		{ (SystemCollections, nameof(Dictionary<,>)), typeof(Dictionary<,>) },

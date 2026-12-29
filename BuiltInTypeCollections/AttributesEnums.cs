@@ -117,6 +117,7 @@ public enum TypeConstraints : byte
 	BaseInterface,
 	NotAbstract,
 	EnumType,
+	Attribute,
 }
 
 public enum RawStringState : byte

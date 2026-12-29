@@ -86,6 +86,17 @@ public sealed class TreeBranch
 		Container = container ?? elements[0].Container;
 	}
 
+	public TreeBranch(TreeBranch other)
+	{
+		Name = other.Name;
+		Pos = other.Pos;
+		EndPos = other.EndPos;
+		Elements = other.Elements;
+		Elements.ForEach(x => x.Parent = this);
+		Container = other.Container;
+		Extra = other.Extra;
+	}
+
 	public static TreeBranch DoNotAdd() => new(nameof(DoNotAdd), 0, int.MaxValue, new());
 
 	public void Add(TreeBranch item)

@@ -7,7 +7,8 @@ public readonly record struct NStarType(BlockStack MainType, BranchCollection Ex
 {
 	public static readonly BranchCollection NoBranches = [];
 	public const string DefaultConst = "default", DefaultNull = "default!";
-	public const string SystemName = "System", CollectionsName = "Collections", UnsafeName = "Unsafe";
+	public const string SystemName = "System", AttributesName = "Attributes", CollectionsName = "Collections";
+	public const string UnsafeName = "Unsafe";
 	public const string NullString = "null", ObjectTypeName = "object", BoolTypeName = "bool", ByteTypeName = "byte";
 	public const string ShortIntTypeName = "short int", UnsignedShortIntTypeName = "unsigned short int";
 	public const string CharTypeName = "char", IntTypeName = "int", UnsignedIntTypeName = "unsigned int";
@@ -59,6 +60,10 @@ public readonly record struct NStarType(BlockStack MainType, BranchCollection Ex
 		new(BlockType.Class, nameof(Exception), 1)), NoBranches);
 	public static readonly NStarType RedStarSoftLinqType = new(new(new(BlockType.Namespace, SystemName, 1),
 		new(BlockType.Class, nameof(RedStarSoftLinq), 1)), NoBranches);
+	public static readonly NStarType AttributeType = new(new(new(BlockType.Namespace, SystemName, 1),
+		new(BlockType.Namespace, AttributesName, 1), new(BlockType.Class, nameof(Attribute), 1)), NoBranches);
+	public static readonly NStarType ImplicitConversionAttributeType = new(new(new(BlockType.Namespace, SystemName, 1),
+		new(BlockType.Namespace, AttributesName, 1), new(BlockType.Class, nameof(ImplicitConversionAttribute), 1)), NoBranches);
 	public static readonly NStarType ChainType = new(new(new(BlockType.Namespace, SystemName, 1),
 		new(BlockType.Namespace, CollectionsName, 1), new(BlockType.Struct, nameof(Chain), 1)), NoBranches);
 	public static readonly NStarType UnsafeStringType = new(new(new(BlockType.Namespace, SystemName, 1),
@@ -274,4 +279,9 @@ public readonly record struct NStarType(BlockStack MainType, BranchCollection Ex
 
 	public static implicit operator NStarType((BlockStack MainType, BranchCollection ExtraTypes) value) =>
 		new(value.MainType, value.ExtraTypes);
+}
+
+[AttributeUsage(AttributeTargets.Constructor, AllowMultiple = false)]
+public class ImplicitConversionAttribute() : Attribute
+{
 }

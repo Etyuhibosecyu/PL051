@@ -205,7 +205,8 @@ public class LexemStream
 		{
 			return;
 		}
-		else if (!(Namespaces.Contains(name) || IONamespaces.Contains(name) || ImportedNamespaces.Contains(name)))
+		else if (!(Namespaces.Contains(name.ToString()) || IONamespaces.Contains(name.ToString())
+			|| ImportedNamespaces.Contains(name)))
 		{
 			GenerateMessage(0x900E, pos, name);
 			return;
@@ -785,6 +786,7 @@ public class LexemStream
 		}
 		prevPos = pos;
 		var attributes = ConstructorAttributes.None;
+		List<NStarType> customAttributes = [];
 		BlockStack container = new(nestedBlocksChain);
 		GetBlockStart();
 		var blockStart = prevPos;
@@ -798,6 +800,11 @@ public class LexemStream
 			prevPos++;
 		attributes |= (ConstructorAttributes)AddAttribute("multiconst", ConstructorAttributes.Multiconst);
 		attributes |= (ConstructorAttributes)AddAttribute(Abstract, ConstructorAttributes.Abstract);
+		if (lexems[prevPos].String == "implicit")
+		{
+			prevPos++;
+			customAttributes.Add(ImplicitConversionAttributeType);
+		}
 		while (prevPos < pos)
 		{
 			GenerateMessage(0x0005, prevPos);
@@ -824,7 +831,7 @@ public class LexemStream
 		GetFigureBracketAndSetBlock(BlockType.Constructor, "", attributes, () =>
 		{
 			C.UserDefinedConstructors.TryAdd(container, []);
-			C.UserDefinedConstructors[container].Add(new(attributes, [], [-1], [], null));
+			C.UserDefinedConstructors[container].Add(new(attributes, [], [-1], customAttributes, null));
 			blocksToJump.Add((container, nameof(Constructor), "", blockStart, pos));
 			if (C.UserDefinedConstructorIndexes.TryGetValue(container, out var containerConstructorIndexes)
 				&& actualConstructorIndexes.TryGetValue(container, out var index))

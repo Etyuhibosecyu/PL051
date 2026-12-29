@@ -167,6 +167,8 @@ public static class Messages
 				+ "\" is equal to an already defined in this region property of method",
 			0x204C => "the type cannot be derived from itself",
 			0x204D => "the type cannot be derived from itself through the other type",
+			0x204E => "expected: the type derived from \"Attribute\" (transitive deriving is not read from bottom to top)",
+			0x204F => "the constructors without the parameters cannot be implicit",
 			0x4000 => $"internal compiler error #{parameters[0]}",
 			0x4001 => $"the identifier \"{parameters[0]}\" is not defined in this location",
 			0x4002 => "cannot apply this operator to this constant",

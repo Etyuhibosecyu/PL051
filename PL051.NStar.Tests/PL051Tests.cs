@@ -10886,6 +10886,133 @@ return
 	[DataRow(@"#pragma once
 ", NullString, @"Preprocessor error 1009 in line 1 at position 8: unknown preprocessor directive ""#pragma once""
 ")]
+	[DataRow(@"Class MyReal
+{
+	real Value { get, set }
+	Constructor(real value)
+	{
+		Value = value
+	}
+	implicit Constructor(int value)
+	{
+		Value = value
+	}
+	MyReal Operator + (MyReal x, MyReal y) => new(x.Value + y.Value)
+}
+MyReal r = new(1.5)
+var a = r + 2
+var b = 4 + r
+var c = r += -2
+F(r)
+F(2)
+null Function F(MyReal x)
+{
+}
+return (r, a, b, c)
+", "(new MyReal(-0.5), new MyReal(3.5), new MyReal(5.5), new MyReal(-0.5))", "Ошибок нет")]
+	[DataRow(@"Class MyReal
+{
+	real Value { get, set }
+	implicit Constructor(real value)
+	{
+		Value = value
+	}
+	implicit Constructor(int value)
+	{
+		Value = value
+	}
+	MyReal Operator + (MyReal x, MyReal y) => new(x.Value + y.Value)
+}
+MyReal r = new(1.5)
+var a = r + 123456
+return a
+", "new MyReal(123457.5)", "Ошибок нет")]
+	[DataRow(@"Class MyReal
+{
+	real Value { get, set }
+	implicit Constructor(real value)
+	{
+		Value = value
+	}
+	implicit Constructor(int value)
+	{
+		Value = value
+	}
+	MyReal Operator + (MyReal x, MyReal y) => new(x.Value + y.Value)
+}
+MyReal r = new(1.5)
+var a = r + new(123456)
+return a
+", "new MyReal(123457.5)", "Ошибок нет")]
+	[DataRow(@"Class implicit
+{
+	real Value { get, set }
+	implicit Constructor(real value)
+	{
+		Value = value
+	}
+	implicit Constructor(int value)
+	{
+		Value = value
+	}
+	implicit Function F() => null
+	implicit Operator + (implicit x, implicit y) => new(x.Value + y.Value)
+}
+implicit r = new(1.5)
+var a = r + 123456
+return a
+", "new implicit(123457.5)", "Ошибок нет")]
+	[DataRow(@"Class MyReal
+{
+	real Value { get, set }
+	Constructor(real value)
+	{
+		Value = value
+	}
+	implicit Constructor()
+	{
+	}
+	MyReal Operator + (MyReal x, MyReal y) => new(x.Value + y.Value)
+}
+", NullString, @"Error 204F in line 8 at position 1: the constructors without the parameters cannot be implicit
+")]
+	[DataRow(@"Class MyReal
+{
+	real Value { get, set }
+	implicit Constructor(real value)
+	{
+		Value = value
+	}
+	implicit Constructor(int value)
+	{
+		Value = value
+	}
+	MyReal Operator + (MyReal x, MyReal y) => new(x.Value + y.Value)
+}
+MyReal r = new(1.5)
+var a = r + 2
+return a
+", NullString, @"Error 4026 in line 15 at position 12: there is more than one conversion from the type ""byte"" to the type ""MyReal""
+")]
+	[DataRow(@"Class MyReal
+{
+	real Value { get, set }
+	implicit Constructor(real value)
+	{
+		Value = value
+	}
+	implicit Constructor(int value)
+	{
+		Value = value
+	}
+	implicit null Function F() => null
+	MyReal Operator + (MyReal x, MyReal y) => new(x.Value + y.Value)
+}
+MyReal r = new(1.5)
+var a = r + 123456
+return a
+", NullString, @"Error 2026 in line 12 at position 1: the type ""implicit"" is not defined in this location
+")]
 	[DataRow(@"var x = 5
 return ++x
 ", NullString, "Error 2039 in line 2 at position 7: the prefix increment/decrement operators (\"++x\") were removed from PL051"

@@ -127,6 +127,10 @@ public static class TypeChecks
 			return true;
 		if (!C.UserDefinedTypes.TryGetValue(SplitType(derived.MainType), out var userDefinedType))
 			return false;
+		if (@base.MainType.TryPeek(out block) && block.BlockType == BlockType.Class)
+			return userDefinedType.BaseTypes[0].Equals(NullType)
+				|| C.IsEqualOrDerived(ReplaceRestrictions(userDefinedType.BaseTypes[0], derived,
+				userDefinedType.Restrictions.ToList(x => x.Name)), @base);
 #pragma warning disable IDE0079 // Удалить ненужное подавление
 #pragma warning disable S3267
 		foreach (var intermediateBase in userDefinedType.BaseTypes)
@@ -159,6 +163,9 @@ public static class TypeChecks
 			return true;
 		if (!C.UserDefinedTypes.TryGetValue(SplitType(derived), out var userDefinedType))
 			return false;
+		if (@base.TryPeek(out block) && block.BlockType == BlockType.Class)
+			return userDefinedType.BaseTypes[0].Equals(NullType)
+				|| C.IsEqualOrDerivedBlockStack(userDefinedType.BaseTypes[0].MainType, @base);
 #pragma warning disable IDE0079 // Удалить ненужное подавление
 #pragma warning disable S3267
 		foreach (var type in userDefinedType.BaseTypes)
@@ -366,7 +373,7 @@ public static class TypeChecks
 	public static bool IsReservedNamespace(String @namespace) => ReservedNamespaces.Contains(@namespace);
 
 	public static bool IsIONamespace(String @namespace) =>
-		IONamespaces.Contains(@namespace) || ImportedNamespaces.Contains(@namespace);
+		IONamespaces.Contains(@namespace.ToString()) || ImportedNamespaces.Contains(@namespace);
 
 	public static bool IsNotImplementedType(String @namespace, String typeName) =>
 		NotImplementedTypes.Contains((@namespace, typeName));
