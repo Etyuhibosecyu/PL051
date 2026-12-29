@@ -2,18 +2,23 @@
 
 public static class Messages
 {
-	public static void GenerateMessage(ref List<String>? errors, ushort code, int line, int column,
-		params dynamic[] parameters) => GenerateMessage(errors ??= [], code, line, column, parameters);
+	public static void GenerateMessage(this BuiltInMemberCollections C, ref List<String>? errors,
+		ushort code, int line, int column, params dynamic[] parameters) =>
+		GenerateMessage(C, errors ??= [], code, line, column, parameters);
 
-	public static void GenerateMessage(List<String> errors, ushort code, int line, int column, params dynamic[] parameters)
+	public static void GenerateMessage(this BuiltInMemberCollections C, List<String> errors,
+		ushort code, int line, int column, params dynamic[] parameters)
 	{
 		var codeString = Convert.ToString(code, 16).ToUpper().PadLeft(4, '0');
+		if (C.SuppressedWarnings.Any(x => x.Code == code && line >= x.StartLine && line <= x.EndLine))
+			return;
 		errors.Add(new(codeString[0] switch
 		{
-			>= '0' and <= '7' => "Error ",
+			'1' => "Preprocessor error ",
 			'8' => "Warning ",
 			'9' => "Wreck ",
 			'F' => "Technical wreck ",
+			>= '0' and <= '7' => "Error ",
 			_ => throw new InvalidOperationException(),
 		} + codeString + " in line " + line.ToString() + " at position " + column.ToString() + ": " + code switch
 		{
@@ -50,6 +55,29 @@ public static class Messages
 			0x001D => "cannot overload the operator \"!=\" - in PL051 it is created automatically after the operator \"==\"",
 			0x001E => "cannot overload this operator; the overloadable operators are: "
 				+ String.Join(' ', BuiltInMemberCollections.OverloadableOperators),
+			0x0FFF => parameters[0],
+			0x1000 => "expected a preprocessor directive",
+			0x1001 => "the preprocessor definitions are allowed only before the remaining code",
+			0x1002 => "expected a preprocessor definition name",
+			0x1003 => "the preprocessor definition name cannot contain the small letters",
+			0x1004 => "invalid characters after the preprocessor directive",
+			0x1005 => "the preprocessor condition can contain only the operators \"&&\", \"||\" and \"!\"",
+			0x1006 => "the \"elseif\", \"else\" or \"endif\" preprocessor directives must have the matching \"if\"",
+			0x1007 => "unexpected end after the preprocessor directive",
+			0x1008 => "the unclosed \"if\" preprocessor directive detected",
+			0x1009 => "unknown preprocessor directive \"#" + parameters[0] + "\"",
+			0x100A => "expected: \"disable\" or \"restore\"",
+			0x100B => "expected: warning code or \"multiline\"",
+			0x100C => "wrong characters in the warning code",
+			0x100D => "expected: warning code - the error or wreck codes are forbidden",
+			0x100E => "wrong characters in the warning code - the capital letters are used",
+			0x100F => "invalid \"#pragma warning restore\" without the \"#pragma warning disable multiline\""
+				+ " with the same code",
+			0x1010 => "invalid duplicate of the \"#pragma warning disable multiline\" with the same code",
+			0x1011 => "invalid \"#pragma warning disable multiline\" without the \"#pragma warning restore\""
+				+ " with the same code",
+			0x1012 => "invalid warning code \"" + parameters[0] + "\"",
+			0x1013 => "unknown error",
 			0x2000 => "unexpected end of code reached",
 			0x2001 => "expected: identifier",
 			0x2002 => "expected: end of the line",
@@ -214,6 +242,8 @@ public static class Messages
 				+ "\" and the function return type \"" + parameters[2] + "\""
 				+ (TypeEqualsToPrimitive(parameters[2], StringTypeName)
 				? " - use an addition of zero-length string for this" : ""),
+			0x402C => "cannot select the proper function from " + parameters[0] + " and " + parameters[1]
+				+ " - specify the parameter types more explicitly",
 			0x4030 => $"the property \"{parameters[0]}\" is inaccessible from here",
 			0x4031 => $"the property \"{parameters[0]}\" is not defined in this location;" +
 				" multiconst functions cannot use external properties",
@@ -345,7 +375,7 @@ public static class Messages
 			0x8021 => "if you wanted to create an optimized recursion," +
 				" place the call directly in the function core block, without any conditions, loops, try-catch or subblocks," +
 				" otherwise the optimization will not work",
-			0x8022 => "the labeled loop is an internal technical feature of PL051 which should not be used in the user code",
+			0x8022 => throw new InvalidOperationException(),
 			0x8023 => "the property \"" + parameters[0] + "\" has the same name as its base property with the same name" +
 				" but it also has the significant differences such as the access modifier or the type," +
 				" so it cannot override that base property and creates a new one;" +

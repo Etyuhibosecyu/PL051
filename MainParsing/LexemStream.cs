@@ -35,7 +35,7 @@ public class LexemStream
 	private readonly TypeDictionary<int> actualConstructorIndexes = [];
 	private int unknownIndex = 1;
 	private int figureBk;
-	private protected BuiltInMemberCollections C = new();
+	private protected BuiltInMemberCollections C;
 
 	private protected static readonly ImmutableArray<string> ClassStartLexemsList = ["\r\n", ";", "(", "{", "}"];
 	private protected static readonly ImmutableArray<string> StopLexemsList = ["\r\n", ";", "{", "}"];
@@ -44,19 +44,20 @@ public class LexemStream
 	private protected static readonly Mirror<char, char> BracketPairs = new() { { '(', ')' }, { '[', ']' }, { '{', '}' } };
 
 	private protected LexemStream(List<Lexem> lexems, String input, List<String>? errors,
-		int errorOccurred, BlockStack? rootContainer = null)
+		int errorOccurred, BuiltInMemberCollections C, BlockStack? rootContainer = null)
 	{
 		this.lexems = lexems;
 		this.input = input;
 		this.errors = errors;
 		this.rootContainer = rootContainer;
 		this.errorOccurred = errorOccurred;
+		this.C = C;
 		pos = 0;
 		prevPos = 0;
 	}
 
 	private protected LexemStream(LexemStream lexemStream) : this(lexemStream.lexems, lexemStream.input,
-		lexemStream.errors, lexemStream.errorOccurred, lexemStream.rootContainer)
+		lexemStream.errors, lexemStream.errorOccurred, lexemStream.C, lexemStream.rootContainer)
 	{
 		pos = lexemStream.pos;
 		blocksToJump = lexemStream.blocksToJump;
@@ -753,7 +754,7 @@ public class LexemStream
 		nameFunctions.Add(new(container.TryPeek(out var block)
 			&& block.BlockType is BlockType.Class or BlockType.Struct or BlockType.Interface or BlockType.Delegate
 			&& !EscapedOperators.Contains(name.ToString()) ? name : RandomVarName().ToNString(),
-			[], (new([new(BlockType.Primitive, "???", 1)]), NoBranches), attributes, [],
+			[], (new([new(BlockType.Primitive, "???", 1)]), NoBranches), attributes, [], [],
 			new("type", 0, []) { Extra = new NStarType(container, NoBranches) }));
 		blocksToJump.Add((container, nameof(Function), name, blockStart, pos));
 		if (!(C.UserDefinedFunctionIndexes.TryGetValue(container, out var containerIndexes)
@@ -823,7 +824,7 @@ public class LexemStream
 		GetFigureBracketAndSetBlock(BlockType.Constructor, "", attributes, () =>
 		{
 			C.UserDefinedConstructors.TryAdd(container, []);
-			C.UserDefinedConstructors[container].Add(new(attributes, [], [-1], null));
+			C.UserDefinedConstructors[container].Add(new(attributes, [], [-1], [], null));
 			blocksToJump.Add((container, nameof(Constructor), "", blockStart, pos));
 			if (C.UserDefinedConstructorIndexes.TryGetValue(container, out var containerConstructorIndexes)
 				&& actualConstructorIndexes.TryGetValue(container, out var index))
@@ -905,15 +906,15 @@ public class LexemStream
 
 	private void GenerateMessage(ushort code, Index pos, params dynamic[] parameters)
 	{
-		Messages.GenerateMessage(ref errors, code, lexems[pos].LineN, lexems[pos].Pos, parameters);
+		C.GenerateMessage(ref errors, code, lexems[pos].LineN, lexems[pos].Pos, parameters);
 		if (code >> 12 != 0x8 && errorOccurred == 0)
 			errorOccurred = 1;
 		if (code >> 12 == 0x9)
 			errorOccurred = 2;
 	}
 
-	private void GenerateUnexpectedEndError() => Messages.GenerateMessage(ref errors, 0x0000,
-		lexems[pos - 1].LineN, lexems[pos - 1].Pos + lexems[pos - 1].String.Length);
+	private void GenerateUnexpectedEndError() =>
+		C.GenerateMessage(ref errors, 0x0000, lexems[pos - 1].LineN, lexems[pos - 1].Pos + lexems[pos - 1].String.Length);
 
 	public (List<Lexem> Lexems, String String, TreeBranch TopBranch, List<String>? ErrorsList,
 		int errorOccurred, BuiltInMemberCollections C) EmptySyntaxTree() =>
@@ -1127,10 +1128,10 @@ public class LexemStream
 		(attributes & TypeAttributes.Delegate) == TypeAttributes.Interface;
 
 	public static implicit operator LexemStream((List<Lexem> Lexems, String String, List<String> ErrorsList,
-		int ErrorOccurred) x) => new(x.Lexems, x.String, x.ErrorsList, x.ErrorOccurred);
+		int ErrorOccurred, BuiltInMemberCollections C) x) => new(x.Lexems, x.String, x.ErrorsList, x.ErrorOccurred, x.C);
 
 	public static implicit operator LexemStream(CodeSample x) => ((List<Lexem> Lexems, String String, List<String> ErrorsList,
-		int ErrorOccurred))x;
+		int ErrorOccurred, BuiltInMemberCollections C))x;
 
 	public static implicit operator (List<Lexem> Lexems, String String, TreeBranch TopBranch, List<String>? ErrorsList,
 		int ErrorOccurred, BuiltInMemberCollections C)(LexemStream x) => x.Parse();

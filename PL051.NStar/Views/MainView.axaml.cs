@@ -268,6 +268,7 @@ public partial class MainView : UserControl
 			?.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries) ?? [];
 		Task.Run(async () =>
 		{
+			CodeStyleRules.Debug = true;
 			var thread = new System.Threading.Thread(() =>
 				result = TranslateAndExecuteProgram(input, packages, out errors, out compiledAssembly), int.MaxValue)
 			{
@@ -482,6 +483,7 @@ public partial class MainView : UserControl
 		if (string.IsNullOrEmpty(outputPath))
 			return;
 		var outputDir = Path.GetDirectoryName(outputPath);
+		CodeStyleRules.Debug = false;
 		var sourceCode = CompileProgram(TextBoxInput.Text, SettingsView.TextBoxNuGet.Text
 			?.Split(Environment.NewLine, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList() ?? []);
 		var tempDir = Environment.GetEnvironmentVariable("temp") ?? throw new IOException();

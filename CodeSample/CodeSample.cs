@@ -1,13 +1,15 @@
 ﻿global using NStar.Core;
+global using NStar.Dictionaries;
 global using NStar.ExtLinq;
 global using NStar.Mpir;
 global using System;
-global using static System.Math;
+global using System.Collections.Immutable;
+global using System.Diagnostics;
 global using static PL051.NStar.BuiltInMemberCollections;
 global using static PL051.NStar.NStarType;
+global using static System.Math;
 global using String = NStar.Core.String;
-using System.Collections.Immutable;
-using System.Diagnostics;
+using System.Globalization;
 
 namespace PL051.NStar;
 
@@ -45,13 +47,20 @@ public sealed class Lexem(String newString, LexemType newType, int newLineN, int
 	public override string ToString() => $"{Type}: {String}";
 }
 
-public class CodeSample(String newString)
+public sealed class CodeSample(String newString)
 {
+	private enum PrepConditionState : byte
+	{
+		NotMatched,
+		Matched,
+		Rest,
+	}
+
 	private static readonly ImmutableArray<string> BranchOpeners = ["if", "loop", WhileString, RepeatString, "for", "try", "catch"];
 	private static readonly ImmutableArray<LexemTree> LexemTree = [DoubleEqualLexemTree('^'), DoubleEqualLexemTree('|'),
 		DoubleEqualLexemTree('&'), TripleEqualLexemTree('>'), TripleEqualLexemTree('<'), DoubleEqualLexemTree('!'),
 		new('?', [new('!', ['='], allowNone: false), EqualLexemTree('>'), EqualLexemTree('<'),
-			'=', '?', '.', '[']), ',', ':', '@', '#', '$', '~', DoubleEqualLexemTree('+'), DoubleEqualLexemTree('-'),
+			'=', '?', '.', '[']), ',', ':', '@', '$', '~', DoubleEqualLexemTree('+'), DoubleEqualLexemTree('-'),
 		EqualLexemTree('*'), EqualLexemTree('/'), EqualLexemTree('%'), new LexemTree('=', ['=', '>']), TripleLexemTree('.')];
 	private static readonly ImmutableArray<string> NoSpaceBefore = [".", "..", ",", "++", "--", "!!", ")", "]", ";", "\r\n"];
 	private static readonly ImmutableArray<string> NoSpaceAfter = [".", "..", "!", "~", "#", "(", "[", "$", "\r\n"];
@@ -63,6 +72,9 @@ public class CodeSample(String newString)
 	private int lineN = 1;
 	private bool condition, elseCondition;
 	private readonly List<String> errors = [];
+	private readonly List<PrepConditionState> suppressed = [];
+	private readonly Dictionary<ushort, int> suppressedWarningStarts = [];
+	private readonly BuiltInMemberCollections C = new();
 
 	private static LexemTree EqualLexemTree(char c) => new(c, ['=']);
 
@@ -76,9 +88,10 @@ public class CodeSample(String newString)
 
 	private static LexemTree TripleEqualLexemTree(char c) => new(c, [.. DoubleEqualLexemTreeList(c), '='], true);
 
-	public (List<Lexem> Lexems, String String, List<String> ErrorsList, int errorOccurred) Disassemble(bool format = false)
+	public (List<Lexem> Lexems, String String, List<String> ErrorsList, int ErrorOccurred, BuiltInMemberCollections C)
+		Disassemble(bool format = false)
 	{
-		while (IsNotEnd())
+		while (!IsEnd())
 		{
 			while (true)
 			{
@@ -102,18 +115,19 @@ public class CodeSample(String newString)
 		}
 		if (format && !errors.Any(x => !x.StartsWith("Warning")) && errorOccurred != 2)
 			input.Replace(Format());
-		return (lexems, input, errors, errorOccurred);
+		return (lexems, input, errors, errorOccurred, C);
 	}
 
 	private (bool flowControl, bool @return,
-		(List<Lexem> Lexems, String String, List<String> ErrorsList, int ErrorOccurred) value) DisassembleIteration()
+		(List<Lexem> Lexems, String String, List<String> ErrorsList, int ErrorOccurred, BuiltInMemberCollections C) value)
+		DisassembleIteration()
 	{
 		if (errorOccurred == 2)
-			return (false, true, (lexems, input, errors, errorOccurred));
+			return (false, true, (lexems, input, errors, errorOccurred, C));
 		SkipSpacesAndComments();
 		if (errorOccurred == 2)
 			return (true, false, default);
-		if (!IsNotEnd() || input[pos] is '\r' or '\n')
+		if (IsEnd() || input[pos] is '\r' or '\n')
 		{
 			var lineLength = pos - lineStart + input[lineStart..pos].Count('\t') * 3;
 			if (lineLength > CodeStyleRules.MaxCharactersInLine)
@@ -122,7 +136,7 @@ public class CodeSample(String newString)
 		if (ValidateChar(';'))
 		{
 			SkipSpacesAndComments();
-			var notEnd = IsNotEnd();
+			var notEnd = !IsEnd();
 			var rcharAfterSemicolon = ValidateChar('\r');
 			var ncharAfterSemicolon = ValidateChar('\n');
 			if (rcharAfterSemicolon || ncharAfterSemicolon)
@@ -137,8 +151,12 @@ public class CodeSample(String newString)
 				return (true, false, default);
 			}
 		}
-		if (!IsNotEnd())
+		if (IsEnd())
 		{
+			if (suppressed.Length != 0)
+				GenerateMessage(0x1008, pos);
+			else if (suppressedWarningStarts.Length != 0)
+				C.GenerateMessage(errors, 0x1011, suppressedWarningStarts.First().Value, 0);
 			return (false, false, default);
 		}
 		var rchar = ValidateChar('\r');
@@ -151,6 +169,8 @@ public class CodeSample(String newString)
 		}
 		void AddLexem(String string_, String lexemText, LexemType lexemType, int offset)
 		{
+			if (suppressed.ContainsAnyExcluding(PrepConditionState.Matched))
+				return;
 			lexems.Add(new(string_, lexemType, lineN, pos - offset - lineStart));
 			lexemTexts.Add(lexemText);
 			lexemFullStarts.Add(pos - offset);
@@ -241,6 +261,13 @@ public class CodeSample(String newString)
 				pos -= s3.Length + 1;
 		}
 		pos += l;
+		if ((lexems.Length == 0 || lexems[^1].LineN != lineN) && ValidateChar('#'))
+		{
+			ValidateDirectives();
+			if (IsEnd())
+				AddLexem("\r\n", "\r\n", LexemType.Other, (rchar ? 1 : 0) + (nchar ? 1 : 0));
+			return (true, false, default);
+		}
 		s = new String(32, ValidateLexemTree(new LexemTree('\0', LexemTree), out var success_));
 		if (s.Length != 0 && success_)
 		{
@@ -297,15 +324,15 @@ public class CodeSample(String newString)
 			if (c == '/')
 			{
 				pos += 2;
-				while (IsNotEnd() && input[pos] is not ('\r' or '\n'))
+				while (!IsEnd() && input[pos] is not ('\r' or '\n'))
 					pos++;
 			}
 			else if (c == '*')
 			{
 				pos += 3;
-				while (IsNotEnd() && !(input[pos - 1] == '*' && input[pos] == '/'))
+				while (!IsEnd() && !(input[pos - 1] == '*' && input[pos] == '/'))
 					IncreasePosSmoothly();
-				if (IsNotEnd())
+				if (!IsEnd())
 					pos++;
 				else
 				{
@@ -341,7 +368,7 @@ public class CodeSample(String newString)
 		lineN++;
 		lineStart = pos;
 		SkipSpaces();
-		if (IsNotEnd() && (")]},.<>+-!%^&|\r\n".Contains(input[pos])
+		if (!IsEnd() && (")]},.<>+-!%^&|\r\n".Contains(input[pos])
 			|| input[pos] is '*' or '/' && !(pos + 1 < input.Length && input[pos + 1] is '*' or '/')))
 			GenerateMessage(0x8011, lineStart);
 	}
@@ -353,7 +380,7 @@ public class CodeSample(String newString)
 		var redundantSpaces = false;
 		var tabs = 0;
 		var totalWhitespaces = 0;
-		while (IsNotEnd())
+		while (!IsEnd())
 		{
 			if (input[pos] is ' ' or (char)160)
 			{
@@ -392,9 +419,9 @@ public class CodeSample(String newString)
 		}
 	}
 
-	private bool IsNotEnd() => pos < input.Length;
+	private bool IsEnd() => pos >= input.Length;
 
-	private bool CheckChar(char tc) => IsNotEnd() && input[pos] == tc;
+	private bool CheckChar(char tc) => !IsEnd() && input[pos] == tc;
 
 	private bool ValidateCondition(bool condition)
 	{
@@ -407,17 +434,17 @@ public class CodeSample(String newString)
 			return false;
 	}
 
-	private bool ValidateChar(char tc) => ValidateCondition(IsNotEnd() && input[pos] == tc);
+	private bool ValidateChar(char tc) => ValidateCondition(!IsEnd() && input[pos] == tc);
 
-	private bool ValidateCharList(String tcl) => ValidateCondition(IsNotEnd() && tcl.Contains(item: input[pos]));
+	private bool ValidateCharList(String tcl) => ValidateCondition(!IsEnd() && tcl.Contains(item: input[pos]));
 
 	private String FromStart(int start) => input[start..pos];
 
 	private bool CheckRange(char start, char end) => input[pos] >= start && input[pos] <= end;
 
-	private bool CheckDigit() => IsNotEnd() && CheckRange('0', '9');
+	private bool CheckDigit() => !IsEnd() && CheckRange('0', '9');
 
-	private bool CheckLetter() => IsNotEnd() && (CheckRange('A', 'Z') || CheckRange('a', 'z')
+	private bool CheckLetter() => !IsEnd() && (CheckRange('A', 'Z') || CheckRange('a', 'z')
 		|| CheckRange('А', 'Я') || CheckRange('а', 'я'));
 
 	private bool CheckLD() => CheckLetter() || CheckDigit();
@@ -850,14 +877,16 @@ public class CodeSample(String newString)
 	{
 		var start = pos;
 		var b = false;
-		void Validate(bool parameter = false)
+		void Validate(bool digit = false)
 		{
-			if (CheckLetter() || parameter && CheckDigit() || CheckChar('_'))
+			if (CheckLetter() || digit && CheckDigit() || CheckChar('_'))
 				b = true;
 			pos++;
 		}
 		if ((firstLetter ? CheckLetter() : CheckLD()) || CheckChar('_'))
 			Validate();
+		else
+			return [];
 		while (CheckLD() || CheckChar('_'))
 			Validate(true);
 		if (!b)
@@ -934,7 +963,7 @@ public class CodeSample(String newString)
 		{
 			for (var i = 0; i < hex; i++)
 			{
-				if (IsNotEnd() && (CheckRange('0', '9') || CheckRange('A', 'F') || CheckRange('a', 'f')))
+				if (!IsEnd() && (CheckRange('0', '9') || CheckRange('A', 'F') || CheckRange('a', 'f')))
 					AddChar(tempResult);
 				else
 				{
@@ -954,12 +983,12 @@ public class CodeSample(String newString)
 			GenerateQuoteWreck(out s2, 0x9002, "unexpected end of code reached; expected: double quote", true);
 		if (ValidateAndAdd('\"'))
 		{
-			while (IsNotEnd() && input[pos] is not ('\r' or '\n') && !IsCharAfterBackslash('\"', false))
+			while (!IsEnd() && input[pos] is not ('\r' or '\n') && !IsCharAfterBackslash('\"', false))
 			{
 				if (!ValidateEscapeSequence())
 					AddChar(result);
 			}
-			if (IsNotEnd() && input[pos] is '\r' or '\n')
+			if (!IsEnd() && input[pos] is '\r' or '\n')
 				return GenerateQuoteWreck(out s2, 0x9003);
 			if (!IsCharAfterBackslash('\"'))
 				return GenerateDoubleQuoteWreck(out s2);
@@ -969,14 +998,14 @@ public class CodeSample(String newString)
 		{
 			if (!ValidateEscapeSequence())
 			{
-				if (!IsNotEnd())
+				if (IsEnd())
 					GenerateQuoteWreck(out _, 0x9000);
 				else if (!CheckChar('\''))
 					AddChar(result);
 			}
 			if (!ValidateAndAdd('\''))
 			{
-				if (!IsNotEnd())
+				if (IsEnd())
 					GenerateQuoteWreck(out _, 0x9000);
 				else
 					GenerateQuoteWreck(out _, 0x9001);
@@ -998,7 +1027,7 @@ public class CodeSample(String newString)
 				if (!ValidateAndAdd('\"'))
 					break;
 			}
-			else if (!IsNotEnd())
+			else if (IsEnd())
 				return GenerateDoubleQuoteWreck(out s2);
 			else
 			{
@@ -1048,7 +1077,7 @@ public class CodeSample(String newString)
 					continue;
 				}
 				var pos2 = pos;
-				while (IsNotEnd() && input[pos] is not ('\r' or '\n'))
+				while (!IsEnd() && input[pos] is not ('\r' or '\n'))
 					pos++;
 				result.AddRange(input[pos2..pos]);
 			}
@@ -1061,9 +1090,9 @@ public class CodeSample(String newString)
 				}
 				var pos2 = pos;
 				pos++;
-				while (IsNotEnd() && !(input[pos - 1] == '*' && input[pos] == '/'))
+				while (!IsEnd() && !(input[pos - 1] == '*' && input[pos] == '/'))
 					IncreasePosSmoothly();
-				if (IsNotEnd())
+				if (!IsEnd())
 					pos++;
 				else
 				{
@@ -1150,7 +1179,7 @@ public class CodeSample(String newString)
 					break;
 				result.Add(input[pos - 1]);
 			}
-			else if (!IsNotEnd())
+			else if (IsEnd())
 			{
 				GenerateMessage(0x9002, pos);
 				return result.Add('\"');
@@ -1164,10 +1193,350 @@ public class CodeSample(String newString)
 		return result;
 	}
 
+	private void ValidateDirectives()
+	{
+		var category = GetWord();
+		if (category.Length == 0)
+		{
+			GenerateMessage(0x1000, pos);
+			return;
+		}
+		else if (category == "define")
+		{
+			if (lexems.Length != 0)
+			{
+				GenerateMessage(0x1001, pos - category.Length);
+				return;
+			}
+			SkipSpaces();
+			var define = GetWord();
+			if (define.Length == 0)
+			{
+				GenerateMessage(0x1002, pos);
+				return;
+			}
+			else if (define != define.Copy().ToUpper())
+			{
+				GenerateMessage(0x1003, pos - define.Length);
+				return;
+			}
+			if (!suppressed.ContainsAnyExcluding(PrepConditionState.Matched))
+				C.PrepDefinitions.Add(define.ToString());
+		}
+		else if (category == "if")
+		{
+			SkipSpaces();
+			if (ValidatePrepIf())
+				suppressed.Add(PrepConditionState.Matched);
+			else
+				suppressed.Add(PrepConditionState.NotMatched);
+		}
+		else if (category == "elseif")
+		{
+			if (suppressed.Length == 0)
+			{
+				GenerateMessage(0x1006, pos - category.Length);
+				return;
+			}
+			SkipSpaces();
+			if (suppressed[^1] != PrepConditionState.NotMatched)
+			{
+				ValidatePrepIf();
+				suppressed[^1] = PrepConditionState.Rest;
+			}
+			else if (ValidatePrepIf())
+				suppressed[^1] = PrepConditionState.Matched;
+			else
+				suppressed[^1] = PrepConditionState.NotMatched;
+		}
+		else if (category == "else")
+		{
+			if (suppressed.Length == 0)
+			{
+				GenerateMessage(0x1006, pos - category.Length);
+				return;
+			}
+			if (suppressed[^1] != PrepConditionState.NotMatched)
+				suppressed[^1] = PrepConditionState.Rest;
+			else
+				suppressed[^1] = PrepConditionState.Matched;
+		}
+		else if (category == "endif")
+		{
+			if (suppressed.Length == 0)
+			{
+				GenerateMessage(0x1006, pos - category.Length);
+				return;
+			}
+			suppressed.RemoveAt(^1);
+		}
+		else if (category == "error")
+		{
+			SkipSpaces();
+			if (IsEnd())
+			{
+				GenerateMessage(0x1007, pos);
+				return;
+			}
+			var start = pos;
+			while (!IsEnd() && input[pos] is not ('\r' or '\n'))
+				pos++;
+			if (start == pos)
+			{
+				GenerateMessage(0x1007, pos);
+				return;
+			}
+			if (!suppressed.ContainsAnyExcluding(PrepConditionState.Matched))
+				GenerateMessage(0x0FFF, lineStart, input[start..pos]);
+		}
+		else if (category == "pragma")
+		{
+			SkipSpaces();
+			if (IsEnd())
+			{
+				GenerateMessage(0x1007, pos);
+				return;
+			}
+			ValidatePragma();
+		}
+		else
+		{
+			GenerateMessage(0x1009, pos - category.Length, category);
+			return;
+		}
+		SkipSpaces();
+		if (IsEnd())
+		{
+			GenerateMessage(0x1007, pos);
+			return;
+		}
+		var rchar = ValidateChar('\r');
+		var nchar = ValidateChar('\n');
+		if (rchar || nchar)
+		{
+			lineN++;
+			lineStart = pos;
+		}
+		else
+			GenerateMessage(0x1004, pos);
+		lineStart = pos;
+	}
+
+	private bool ValidatePrepIf()
+	{
+		var success = false;
+		while (true)
+		{
+			success |= ValidatePrepAnd();
+			if (!ValidateChar('|'))
+				return success;
+			if (!ValidateChar('|'))
+			{
+				GenerateMessage(0x1005, pos - 1);
+				return success;
+			}
+			SkipSpaces();
+		}
+	}
+
+	private bool ValidatePrepAnd()
+	{
+		var success = true;
+		while (true)
+		{
+			success &= ValidatePrepSingle();
+			if (!ValidateChar('&'))
+				return success;
+			if (!ValidateChar('&'))
+			{
+				GenerateMessage(0x1005, pos - 1);
+				return success;
+			}
+			SkipSpaces();
+		}
+	}
+
+	private bool ValidatePrepSingle()
+	{
+		var success = false;
+		if (ValidateChar('!'))
+		{
+			SkipSpaces();
+			success = true;
+		}
+		var define = GetWord();
+		if (define.Length == 0)
+		{
+			GenerateMessage(0x1002, pos);
+			return false;
+		}
+		else if (define != define.ToUpper())
+		{
+			GenerateMessage(0x1003, pos - define.Length);
+			return false;
+		}
+		success ^= C.PrepDefinitions.Contains(define.ToString());
+		SkipSpaces();
+		return success;
+	}
+
+	private void ValidatePragma()
+	{
+		var category = GetWord();
+		if (category.Length == 0)
+		{
+			GenerateMessage(0x1000, pos);
+			return;
+		}
+		else if (category == "allow")
+		{
+			SkipSpaces();
+			if (IsEnd())
+			{
+				GenerateMessage(0x1007, pos);
+				return;
+			}
+			var define = GetWord().ToString();
+			if (define.Length == 0)
+			{
+				GenerateMessage(0x1013, pos);
+				return;
+			}
+			else if (!AvailableTechnicalFeatures.Contains(define))
+			{
+				GenerateMessage(0x1013, pos - define.Length);
+				return;
+			}
+			if (!suppressed.ContainsAnyExcluding(PrepConditionState.Matched))
+				C.AllowedTechnicalFeatures.Add((define, lineN + 1));
+			return;
+		}
+		else if (category != "warning")
+		{
+			GenerateMessage(0x1009, pos - category.Length, "pragma " + category);
+			return;
+		}
+		SkipSpaces();
+		if (IsEnd())
+		{
+			GenerateMessage(0x1007, pos);
+			return;
+		}
+		var action = GetWord();
+		if (action.Length == 0)
+		{
+			GenerateMessage(0x100A, pos);
+			return;
+		}
+		else if (action == "restore")
+		{
+			SkipSpaces();
+			var code = GetWarningCode();
+			if (code == default)
+				return;
+			if (!suppressedWarningStarts.TryGetValue(code, out var value))
+				GenerateMessage(0x100F, pos - HexDigitsInErrorCode);
+			C.SuppressedWarnings.RemoveValue((code, value, int.MaxValue));
+			C.SuppressedWarnings.Add((code, value, lineN - 1));
+			suppressedWarningStarts.Remove(code);
+			return;
+		}
+		else if (action != "disable")
+		{
+			GenerateMessage(0x100A, pos - action.Length);
+			return;
+		}
+		SkipSpaces();
+		if (IsEnd())
+		{
+			GenerateMessage(0x1007, pos);
+			return;
+		}
+		var modifier = GetWord();
+		if (modifier.Length == 0)
+		{
+			if (input[pos] is not (>= '0' and <= '9' or >= 'A' and <= 'F' or >= 'a' and <= 'f'))
+				GenerateMessage(0x100B, pos);
+			var start = pos;
+			var code = GetWarningCode();
+			if (code == default)
+				return;
+			try
+			{
+				var errorsCount = errors.Length;
+				GenerateMessage(code, pos, RedStarSoftLinq.FillArray(new String(), 16));
+				errors.RemoveEnd(errorsCount);
+			}
+			catch
+			{
+				GenerateMessage(0x1012, pos, input[start..pos]);
+			}
+			C.SuppressedWarnings.Add((code, lineN + 1, lineN + 1));
+		}
+		else if (modifier == "multiline")
+		{
+			SkipSpaces();
+			if (IsEnd())
+			{
+				GenerateMessage(0x1007, pos);
+				return;
+			}
+			var start = pos;
+			var code = GetWarningCode();
+			if (code == default)
+				return;
+			try
+			{
+				var errorsCount = errors.Length;
+				GenerateMessage(code, pos, RedStarSoftLinq.FillArray(new String(), 16));
+				errors.RemoveEnd(errorsCount);
+			}
+			catch
+			{
+				GenerateMessage(0x1012, pos, input[start..pos]);
+			}
+			if (!suppressedWarningStarts.TryAdd(code, lineN))
+				GenerateMessage(0x1010, pos - HexDigitsInErrorCode);
+			C.SuppressedWarnings.Add((code, lineN, int.MaxValue));
+		}
+		else
+			GenerateMessage(0x100B, pos - modifier.Length);
+	}
+
+	private ushort GetWarningCode()
+	{
+		var start = pos;
+		String code = [];
+		for (var i = 0; i < HexDigitsInErrorCode; i++)
+		{
+			if (IsEnd() || input[pos] is '\r' or '\n')
+				GenerateMessage(0x1007, start);
+			else if (input[pos] is >= 'a' and <= 'f')
+				GenerateMessage(0x100E, start);
+			else if (input[pos] is not (>= '0' and <= '9' or >= 'A' and <= 'F'))
+				GenerateMessage(0x100C, start);
+			else
+			{
+				code.Add(input[pos++]);
+				continue;
+			}
+			return default;
+		}
+		if (!ushort.TryParse(code.AsSpan(), NumberStyles.HexNumber, null, out var result))
+			throw new InvalidOperationException();
+		else if (result >> 12 != 8)
+		{
+			GenerateMessage(0x100D, start);
+			return default;
+		}
+		else
+			return result;
+	}
+
 	private void SkipNestedComments()
 	{
 		int depth = 0, state = 0;
-		while (IsNotEnd())
+		while (!IsEnd())
 		{
 			var c = input[pos];
 			if (c == '/')
@@ -1237,7 +1606,7 @@ public class CodeSample(String newString)
 	private String GetUnformatted()
 	{
 		var start = pos;
-		while (IsNotEnd() && !CheckLD() && !("_\"';()[]{} \t\r\n" + (char)160).Contains(input[pos]))
+		while (!IsEnd() && !CheckLD() && !("_\"';()[]{} \t\r\n" + (char)160).Contains(input[pos]))
 			pos++;
 		return input[start..pos];
 	}
@@ -1250,10 +1619,11 @@ public class CodeSample(String newString)
 
 	private void GenerateMessage(ushort code, int pos, params dynamic[] parameters)
 	{
-		Messages.GenerateMessage(errors, code, lineN, pos - lineStart, parameters);
+		if (errorOccurred != 2)
+			C.GenerateMessage(errors, code, lineN, pos - lineStart, parameters);
 		if (code >> 12 != 0x8 && errorOccurred == 0)
 			errorOccurred = 1;
-		if (code >> 12 == 0x9)
+		if (code >> 12 is 0x1 or 0x9 or 0xF)
 			errorOccurred = 2;
 	}
 
@@ -1314,5 +1684,5 @@ public class CodeSample(String newString)
 	}
 
 	public static implicit operator (List<Lexem> Lexems, String String, List<String> ErrorsList,
-		int errorOccurred)(CodeSample x) => x.Disassemble();
+		int ErrorOccurred, BuiltInMemberCollections C)(CodeSample x) => x.Disassemble();
 }

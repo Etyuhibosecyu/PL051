@@ -2,16 +2,21 @@
 
 namespace PL051.NStar;
 
-public record struct UserDefinedType(ExtendedRestrictions Restrictions, TypeAttributes Attributes, List<NStarType> BaseTypes, BranchCollection Decomposition);
+public record struct UserDefinedType(ExtendedRestrictions Restrictions, TypeAttributes Attributes,
+	List<NStarType> BaseTypes, BranchCollection Decomposition);
 public record struct TempType(String Name, TypeAttributes Attributes, NStarType BaseType, int StartPos, int EndPos);
 public record struct UserDefinedProperty(NStarType NStarType, PropertyAttributes Attributes, String DefaultValue);
 public record struct UserDefinedConstant(NStarType NStarType, ConstantAttributes Attributes, TreeBranch DefaultValue);
 public record struct ExtendedRestriction(bool Package, NStarType RestrictionType, String Name);
-public record struct MethodParameter(String Type, String Name, List<String> ExtraTypes, ParameterAttributes Attributes, String DefaultValue);
+public record struct MethodParameter(String Type, String Name, List<String> ExtraTypes,
+	ParameterAttributes Attributes, String DefaultValue);
 public record struct ExtendedMethodParameter(NStarType Type, String Name, ParameterAttributes Attributes, String DefaultValue);
-public record struct FunctionOverload(List<String> ExtraTypes, String ReturnType, List<String> ReturnExtraTypes, FunctionAttributes Attributes, MethodParameters Parameters);
-public record struct ExtendedMethodOverload(ExtendedRestrictions Restrictions, NStarType ReturnNStarType, FunctionAttributes Attributes, ExtendedMethodParameters Parameters);
-public record struct UserDefinedMethodOverload(String RealName, ExtendedRestrictions Restrictions, NStarType ReturnNStarType, FunctionAttributes Attributes, ExtendedMethodParameters Parameters, TreeBranch Location)
+public record struct FunctionOverload(List<String> ExtraTypes, String ReturnType, List<String> ReturnExtraTypes,
+	FunctionAttributes Attributes, MethodParameters Parameters);
+public record struct ExtendedMethodOverload(ExtendedRestrictions Restrictions, NStarType ReturnNStarType,
+	FunctionAttributes Attributes, ExtendedMethodParameters Parameters);
+public record struct UserDefinedMethodOverload(String RealName, ExtendedRestrictions Restrictions, NStarType ReturnNStarType,
+	FunctionAttributes Attributes, ExtendedMethodParameters Parameters, List<NStarType> CustomAttributes, TreeBranch Location)
 {
 	public readonly bool Equals(UserDefinedMethodOverload overload) =>
 		RealName is null && overload.RealName is null
@@ -22,10 +27,12 @@ public record struct UserDefinedMethodOverload(String RealName, ExtendedRestrict
 		&& Restrictions.Length == overload.Restrictions.Length
 		&& Parameters.Length == overload.Parameters.Length
 		&& Parameters.Combine(overload.Parameters).All(x => x.Item1.Equals(x.Item2));
-	public override readonly int GetHashCode() => HashCode.Combine(RealName, Restrictions, ReturnNStarType, Attributes, Parameters);
+	public override readonly int GetHashCode() =>
+		HashCode.Combine(RealName, Restrictions, ReturnNStarType, Attributes, Parameters);
 }
 
-public record struct ConstructorOverload(ConstructorAttributes Attributes, ExtendedMethodParameters Parameters, ListHashSet<int> UnsetRequiredProperties, TreeBranch? Location);
+public record struct ConstructorOverload(ConstructorAttributes Attributes, ExtendedMethodParameters Parameters,
+	ListHashSet<int> UnsetRequiredProperties, List<NStarType> CustomAttributes, TreeBranch? Location);
 
 public class TypeSortedList<T> : SortedDictionary<BlockStack, T>
 {
@@ -51,7 +58,9 @@ public class LexemGroup : List<(BlockStack Container, String Name, int Start, in
 public class BlocksToJump : List<(BlockStack Container, String Type, String Name, int Start, int End)>
 {
 }
-public class ExtendedTypesCollection(G.IComparer<(BlockStack Container, String Type)> comparer) : SortedDictionary<(BlockStack Container, String Type), (ExtendedRestrictions Restrictions, TypeAttributes Attributes)>(comparer)
+public class ExtendedTypesCollection(G.IComparer<(BlockStack Container, String Type)> comparer)
+	: SortedDictionary<(BlockStack Container, String Type),
+		(ExtendedRestrictions Restrictions, TypeAttributes Attributes)>(comparer)
 {
 }
 public class TypeVariables : SortedDictionary<String, (NStarType Type, bool Using)>
@@ -70,7 +79,8 @@ public class TypeProperties : SortedDictionary<String, (NStarType NStarType, Pro
 public class UserDefinedTypeProperties : Dictionary<String, UserDefinedProperty>
 {
 }
-public class TypeIndexers : SortedDictionary<String, (BlockStack IndexType, BlockStack Type, List<String> ExtraTypes, PropertyAttributes Attributes)>
+public class TypeIndexers
+	: SortedDictionary<String, (BlockStack IndexType, BlockStack Type, List<String> ExtraTypes, PropertyAttributes Attributes)>
 {
 }
 public class MethodParameters : List<MethodParameter>
@@ -112,13 +122,16 @@ public class ConstructorOverloads : List<ConstructorOverload>
 public class UnaryOperatorOverloads : List<(bool Postfix, NStarType ReturnNStarType, NStarType OpdNStarType)>
 {
 }
-public class UnaryOperatorClasses(G.IComparer<BlockStack> comparer) : SortedDictionary<BlockStack, UnaryOperatorOverloads>(comparer)
+public class UnaryOperatorClasses(G.IComparer<BlockStack> comparer)
+	: SortedDictionary<BlockStack, UnaryOperatorOverloads>(comparer)
 {
 }
-public class BinaryOperatorOverloads : List<(NStarType ReturnNStarType, NStarType LeftOpdNStarType, NStarType RightOpdNStarType)>
+public class BinaryOperatorOverloads
+	: List<(NStarType ReturnNStarType, NStarType LeftOpdNStarType, NStarType RightOpdNStarType)>
 {
 }
-public class BinaryOperatorClasses(G.IComparer<BlockStack> comparer) : SortedDictionary<BlockStack, BinaryOperatorOverloads>(comparer)
+public class BinaryOperatorClasses(G.IComparer<BlockStack> comparer)
+	: SortedDictionary<BlockStack, BinaryOperatorOverloads>(comparer)
 {
 }
 public class DestTypes : List<(NStarType DestType, bool Warning)>
@@ -134,6 +147,11 @@ public class OutdatedMethodOverloads : List<(ExtendedMethodParameters Parameters
 {
 }
 public class OutdatedMethods : SortedDictionary<String, OutdatedMethodOverloads>
+{
+}
+
+[AttributeUsage(AttributeTargets.Constructor, AllowMultiple = false)]
+public class ImplicitConversionAttribute() : Attribute
 {
 }
 

@@ -7518,23 +7518,23 @@ return Square(Square(Square(5)))
 	[DataRow(@"loop: l1
 	break l1
 return true
-", "true", @"Warning 8022 in line 1 at position 6: the labeled loop is an internal technical feature of PL051 which should not be used in the user code
+", NullString, @"Error 2007 in line 1 at position 4: unrecognized construction
 ")]
 	[DataRow(@"loop: l1
 {
 	break l1
 }
 return true
-", "true", @"Warning 8022 in line 1 at position 6: the labeled loop is an internal technical feature of PL051 which should not be used in the user code
+", NullString, @"Error 2007 in line 1 at position 4: unrecognized construction
 ")]
 	[DataRow(@"loop: l1
 	loop: l2
 		loop: l3
 			break l1
 return true
-", "true", @"Warning 8022 in line 1 at position 6: the labeled loop is an internal technical feature of PL051 which should not be used in the user code
-Warning 8022 in line 2 at position 7: the labeled loop is an internal technical feature of PL051 which should not be used in the user code
-Warning 8022 in line 3 at position 8: the labeled loop is an internal technical feature of PL051 which should not be used in the user code
+", NullString, @"Error 2007 in line 1 at position 4: unrecognized construction
+Error 2007 in line 2 at position 5: unrecognized construction
+Error 2007 in line 3 at position 6: unrecognized construction
 Warning 800E in line 3 at position 2: redundant indent(s) detected
 Warning 800E in line 4 at position 3: redundant indent(s) detected
 ")]
@@ -7547,7 +7547,7 @@ Warning 800E in line 4 at position 3: redundant indent(s) detected
 	}
 }
 return true
-", "true", @"Warning 8022 in line 1 at position 6: the labeled loop is an internal technical feature of PL051 which should not be used in the user code
+", NullString, @"Error 2007 in line 1 at position 4: unrecognized construction
 ")]
 	[DataRow(@"loop: l1
 {
@@ -7563,7 +7563,7 @@ return true
 	}
 }
 return true
-", "true", @"Warning 8022 in line 1 at position 6: the labeled loop is an internal technical feature of PL051 which should not be used in the user code
+", NullString, @"Error 2007 in line 1 at position 4: unrecognized construction
 ")]
 	[DataRow(@"loop: l1
 {
@@ -7575,7 +7575,7 @@ return true
 	break l1
 }
 return true
-", "true", @"Warning 8022 in line 1 at position 6: the labeled loop is an internal technical feature of PL051 which should not be used in the user code
+", NullString, @"Error 2007 in line 1 at position 4: unrecognized construction
 ")]
 	[DataRow(@"loop: l1
 {
@@ -7592,8 +7592,109 @@ return true
 	}
 }
 return true
-", "true", @"Warning 8022 in line 1 at position 6: the labeled loop is an internal technical feature of PL051 which should not be used in the user code
-Warning 8022 in line 5 at position 8: the labeled loop is an internal technical feature of PL051 which should not be used in the user code
+", NullString, @"Error 2007 in line 1 at position 4: unrecognized construction
+Error 2007 in line 5 at position 6: unrecognized construction
+")]
+	[DataRow(@"#pragma allow LABELED_LOOP
+loop: l1
+	break l1
+return true
+", "true", "Ошибок нет")]
+	[DataRow(@"#pragma allow LABELED_LOOP
+loop: l1
+{
+	break l1
+}
+return true
+", "true", "Ошибок нет")]
+	[DataRow(@"#pragma allow LABELED_LOOP
+loop: l1
+#pragma allow LABELED_LOOP
+	loop: l2
+#pragma allow LABELED_LOOP
+		loop: l3
+			break l1
+return true
+", "true", @"Warning 800E in line 6 at position 2: redundant indent(s) detected
+Warning 800E in line 7 at position 3: redundant indent(s) detected
+")]
+	[DataRow(@"#pragma allow LABELED_LOOP
+loop: l1
+{
+	for (i in 1..10)
+	{
+		if (i == 7)
+			break l1
+	}
+}
+return true
+", "true", "Ошибок нет")]
+	[DataRow(@"#pragma allow LABELED_LOOP
+loop: l1
+{
+	() int x = 10
+	while (x[1] > 0)
+	{
+		for (j in 1..100)
+		{
+			if (j == 4 && x[1] == 7)
+				break l1
+		}
+		x[1] -= 1
+	}
+}
+return true
+", "true", "Ошибок нет")]
+	[DataRow(@"#pragma allow LABELED_LOOP
+loop: l1
+{
+	for (i in 1..10)
+	{
+		if (i == 4)
+			break
+	}
+	break l1
+}
+return true
+", "true", "Ошибок нет")]
+	[DataRow(@"#pragma allow LABELED_LOOP
+loop: l1
+{
+	for (i in 1..10)
+	{
+#pragma allow LABELED_LOOP
+		loop: l2
+		{
+			if (i == 3)
+				break l2 // выходит только из l2, for продолжается
+			if (i == 8)
+				break l1 // выходит из всего
+			break
+		}
+	}
+}
+return true
+", "true", "Ошибок нет")]
+	[DataRow(@"#pragma allow LABELED_LOOP
+loop: l1
+{
+	break l2 // Ошибка: l2 не определена
+}
+return true
+", NullString, @"Error 401B in line 4 at position 1: cannot find the loop with the label l2
+")]
+	[DataRow(@"#pragma allow LABELED_LOOP
+loop: l1
+{
+	break l1
+}
+// l1 больше не виден
+loop
+{
+	break l1 // Ошибка: l1 не в области видимости
+}
+return true
+", NullString, @"Error 401B in line 9 at position 1: cannot find the loop with the label l1
 ")]
 	[DataRow(@"while (true): l1
 {
@@ -7611,7 +7712,7 @@ return true
 	break l2 // Ошибка: l2 не определена
 }
 return true
-", NullString, @"Warning 8022 in line 1 at position 6: the labeled loop is an internal technical feature of PL051 which should not be used in the user code
+", NullString, @"Error 2007 in line 1 at position 4: unrecognized construction
 Error 401B in line 3 at position 1: cannot find the loop with the label l2
 ")]
 	[DataRow(@"loop: l1
@@ -7624,7 +7725,7 @@ loop
 	break l1 // Ошибка: l1 не в области видимости
 }
 return true
-", NullString, @"Warning 8022 in line 1 at position 6: the labeled loop is an internal technical feature of PL051 which should not be used in the user code
+", NullString, @"Error 2007 in line 1 at position 4: unrecognized construction
 Error 401B in line 8 at position 1: cannot find the loop with the label l1
 ")]
 	[DataRow(@"loop: l1
@@ -7635,8 +7736,8 @@ Error 401B in line 8 at position 1: cannot find the loop with the label l1
 	}
 }
 return true
-", NullString, @"Warning 8022 in line 1 at position 6: the labeled loop is an internal technical feature of PL051 which should not be used in the user code
-Warning 8022 in line 3 at position 7: the labeled loop is an internal technical feature of PL051 which should not be used in the user code
+", NullString, @"Error 2007 in line 1 at position 4: unrecognized construction
+Error 2007 in line 3 at position 5: unrecognized construction
 Error 401B in line 3 at position 1: the label l1 is already defined in this location
 ")]
 	[DataRow(@"var x = 5
@@ -7663,8 +7764,20 @@ loop: l1
 	Foo()
 }
 return true
-", NullString, @"Warning 8022 in line 5 at position 6: the labeled loop is an internal technical feature of PL051 which should not be used in the user code
+", NullString, @"Error 2007 in line 5 at position 4: unrecognized construction
 Error 401B in line 3 at position 1: cannot find the loop with the label l1
+")]
+	[DataRow(@"loop: l1
+#pragma allow LABELED_LOOP
+	loop: l2
+		loop: l3
+			break l1
+		return true
+", NullString, @"Error 2007 in line 1 at position 4: unrecognized construction
+Error 2007 in line 4 at position 6: unrecognized construction
+Warning 800E in line 4 at position 2: redundant indent(s) detected
+Warning 800E in line 5 at position 3: redundant indent(s) detected
+Warning 800E in line 6 at position 2: redundant indent(s) detected
 ")]
 	[DataRow(@"real Function F(real n)
 {
@@ -10312,6 +10425,466 @@ Error 408A in line 23 at position 1: the operator "">="" must be overloaded only
 	bool Operator == (MyClass x, MyClass y) => false
 }
 ", NullString, @"Error 2032 in line 4 at position 1: the function ""operator =="" with these parameter types is already defined in this region
+")]
+	[DataRow(@"#define A
+#if A
+return 1
+#endif
+", "1", "Ошибок нет")]
+	[DataRow(@"#if A
+return 1
+#endif
+", NullString, "Ошибок нет")]
+	[DataRow(@"#define A
+#if !A
+return 1
+#endif
+", NullString, "Ошибок нет")]
+	[DataRow(@"#if !A
+return 1
+#endif
+", "1", "Ошибок нет")]
+	[DataRow(@"#define A
+#define B
+#if A && B
+return 1
+#endif
+", "1", "Ошибок нет")]
+	[DataRow(@"#define A
+#if A && B
+return 1
+#endif
+", NullString, "Ошибок нет")]
+	[DataRow(@"#define A
+#if A || B
+return 1
+#endif
+", "1", "Ошибок нет")]
+	[DataRow(@"#define B
+#if A || B
+return 1
+#endif
+", "1", "Ошибок нет")]
+	[DataRow(@"#define A
+#if A && A
+return 1
+#endif
+", "1", "Ошибок нет")]
+	[DataRow(@"#define A
+#if A || B || C || D
+return 1
+#endif
+", "1", "Ошибок нет")]
+	[DataRow(@"#define A
+#if A
+var A = 1
+return A
+#endif
+", "1", "Ошибок нет")]
+	[DataRow(@"#define A
+#if A
+return 1
+#elseif B
+return 2
+#endif
+", "1", "Ошибок нет")]
+	[DataRow(@"#define B
+#if A
+return 1
+#elseif B
+return 2
+#endif
+", "2", "Ошибок нет")]
+	[DataRow(@"#if A
+return 1
+#else
+return 2
+#endif
+", "2", "Ошибок нет")]
+	[DataRow(@"#define A
+#define B
+#if A
+return 1
+#elseif B
+return 2
+#else
+return 3
+#endif
+", "1", "Ошибок нет")]
+	[DataRow(@"#define B
+#if A
+return 1
+#elseif B
+return 2
+#else
+return 3
+#endif
+", "2", "Ошибок нет")]
+	[DataRow(@"#if A
+#endif
+", NullString, "Ошибок нет")]
+	[DataRow(@"#if A
+#else
+#endif
+", NullString, "Ошибок нет")]
+	[DataRow(@"#define A
+#define B
+#if A
+var x = 1
+#endif
+#if B
+var y = 2
+#endif
+return (x, y)
+", "(1, 2)", "Ошибок нет")]
+	[DataRow(@"#define A
+#define B
+#if A || B && C
+return 1
+#endif
+", "1", "Ошибок нет")]
+	[DataRow(@"#define B
+#define C
+#if A || B && C
+return 1
+#endif
+", "1", "Ошибок нет")]
+	[DataRow(@"#define B
+#if A || B && C
+return 1
+#endif
+", NullString, "Ошибок нет")]
+	[DataRow(@"#define A
+#define B
+#if !A && B
+return 1
+#endif
+", NullString, "Ошибок нет")]
+	[DataRow(@"#define B
+#if !A && B
+return 1
+#endif
+", "1", "Ошибок нет")]
+	[DataRow(@"#define A
+#define B
+#if !A || !B
+return 1
+#endif
+", NullString, "Ошибок нет")]
+	[DataRow(@"#define B
+#if !A || !B
+return 1
+#endif
+", "1", "Ошибок нет")]
+	[DataRow(@"#define A
+#define B
+#if A
+#if B
+return 1
+#endif
+#endif
+", "1", "Ошибок нет")]
+	[DataRow(@"#define A
+#if A
+#if B
+return 1
+#else
+return 2
+#endif
+#else
+return 3
+#endif
+", "2", "Ошибок нет")]
+	[DataRow(@"#if A
+#if B
+return 1
+#endif
+#endif
+", NullString, "Ошибок нет")]
+	[DataRow(@"#if A
+#define B
+#endif
+#if B
+x = 1
+#endif
+", NullString, "Ошибок нет")]
+	[DataRow(@"#define A
+#if B
+var x = 1
+#endif
+#define B
+", NullString, "Ошибок нет")]
+	[DataRow(@"#if FALSE
+var x = 1
+#endif
+#define A
+", NullString, "Ошибок нет")]
+	[DataRow(@"#define A_1
+#if A_1
+#endif
+", NullString, "Ошибок нет")]
+	[DataRow(@"#define _A1
+", NullString, "Ошибок нет")]
+	[DataRow(@"#if true
+return 1
+#endif
+", NullString, "Ошибок нет")]
+	[DataRow(@"#define A
+#if   A   &&   B
+return 1
+#endif
+", NullString, @"Warning 800C in line 2 at position 4: redundant space(s)
+Warning 800C in line 2 at position 8: redundant space(s)
+Warning 800C in line 2 at position 13: redundant space(s)
+")]
+	[DataRow(@"#define A
+#if !!A
+return 1
+#endif
+", NullString, @"Preprocessor error 1002 in line 2 at position 5: expected a preprocessor definition name
+")]
+	[DataRow(@"#if A
+var x = 1
+#endif
+#if B
+var y = 2
+#endif
+return (x, y)
+", NullString, @"Error 4001 in line 7 at position 8: the identifier ""x"" is not defined in this location
+Error 4001 in line 7 at position 11: the identifier ""y"" is not defined in this location
+")]
+	[DataRow(@"#define A
+#if A
+var x = 1
+#endif
+#if B
+var y = 2
+#endif
+return (x, y)
+", NullString, @"Error 4001 in line 8 at position 11: the identifier ""y"" is not defined in this location
+")]
+	[DataRow(@"#if A
+#if B
+return 1
+#endif
+", NullString, @"Preprocessor error 1008 in line 5 at position 0: the unclosed ""if"" preprocessor directive detected
+")]
+	[DataRow(@"#if A
+#endif
+#endif
+", NullString, @"Preprocessor error 1006 in line 3 at position 1: the ""elseif"", ""else"" or ""endif"" preprocessor directives must have the matching ""if""
+")]
+	[DataRow(@"#if A
+#if && 
+#endif
+#endif
+", NullString, @"Preprocessor error 1002 in line 2 at position 4: expected a preprocessor definition name
+")]
+	[DataRow(@"var x = 1
+#define A
+", NullString, @"Preprocessor error 1001 in line 2 at position 1: the preprocessor definitions are allowed only before the remaining code
+")]
+	[DataRow(@"#define A
+#if A
+var x = 1
+#endif
+#define B
+", NullString, @"Preprocessor error 1001 in line 5 at position 1: the preprocessor definitions are allowed only before the remaining code
+")]
+	[DataRow(@"#define 1A
+", NullString, @"Preprocessor error 1002 in line 1 at position 8: expected a preprocessor definition name
+")]
+	[DataRow(@"#define a
+", NullString, @"Preprocessor error 1003 in line 1 at position 8: the preprocessor definition name cannot contain the small letters
+")]
+	[DataRow(@"#define A-a
+", NullString, @"Preprocessor error 1004 in line 1 at position 9: invalid characters after the preprocessor directive
+")]
+	[DataRow(@"#define À
+", NullString, @"Preprocessor error 1002 in line 1 at position 8: expected a preprocessor definition name
+")]
+	[DataRow(@"#define
+", NullString, @"Preprocessor error 1002 in line 1 at position 7: expected a preprocessor definition name
+")]
+	[DataRow(@"#define A B
+", NullString, @"Preprocessor error 1004 in line 1 at position 10: invalid characters after the preprocessor directive
+")]
+	[DataRow(@"#Define A
+", NullString, @"Preprocessor error 1009 in line 1 at position 1: unknown preprocessor directive ""#Define""
+")]
+	[DataRow(@"#if
+", NullString, @"Preprocessor error 1002 in line 1 at position 3: expected a preprocessor definition name
+")]
+	[DataRow(@"#if A B
+", NullString, @"Preprocessor error 1004 in line 1 at position 6: invalid characters after the preprocessor directive
+")]
+	[DataRow(@"#if A &&
+", NullString, @"Preprocessor error 1002 in line 1 at position 8: expected a preprocessor definition name
+")]
+	[DataRow(@"#if && A
+", NullString, @"Preprocessor error 1002 in line 1 at position 4: expected a preprocessor definition name
+")]
+	[DataRow(@"#if (A)
+", NullString, @"Preprocessor error 1002 in line 1 at position 4: expected a preprocessor definition name
+")]
+	[DataRow(@"#if A == B
+", NullString, @"Preprocessor error 1004 in line 1 at position 6: invalid characters after the preprocessor directive
+")]
+	[DataRow(@"#if A.B
+", NullString, @"Preprocessor error 1004 in line 1 at position 5: invalid characters after the preprocessor directive
+")]
+	[DataRow(@"#if !
+", NullString, @"Preprocessor error 1002 in line 1 at position 5: expected a preprocessor definition name
+")]
+	[DataRow(@"#if A == 1
+", NullString, @"Preprocessor error 1004 in line 1 at position 6: invalid characters after the preprocessor directive
+")]
+	[DataRow(@"#if A #endif
+", NullString, @"Preprocessor error 1004 in line 1 at position 6: invalid characters after the preprocessor directive
+")]
+	[DataRow(@"#if A
+#error bлюп
+#endif
+", NullString, "Ошибок нет")]
+	[DataRow(@"#error Недостаточно памяти
+", NullString, @"Error 0FFF in line 1 at position 0: Недостаточно памяти
+")]
+	[DataRow(@"#define A
+#if A
+#error bлюп
+#endif
+", NullString, @"Error 0FFF in line 3 at position 0: bлюп
+")]
+	[DataRow(@"#error
+", NullString, @"Preprocessor error 1007 in line 1 at position 6: unexpected end after the preprocessor directive
+")]
+	[DataRow(@"#pragma warning disable 8002
+return
+", NullString, "Ошибок нет")]
+	[DataRow(@"#pragma warning disable 8002
+#pragma warning disable 8002
+return
+", NullString, "Ошибок нет")]
+	[DataRow(@"#define A
+#if A
+#pragma warning disable 8002
+return 1
+#endif
+", "1", "Ошибок нет")]
+	[DataRow(@"#pragma warning disable 8002
+", NullString, "Ошибок нет")]
+	[DataRow(@"#pragma warning disable multiline 8011
+
+
+
+#pragma warning restore 8011
+
+
+
+return 1
+", "1", @"Warning 8011 in line 8 at position 0: redundant empty line(s) detected
+")]
+	[DataRow(@"#pragma warning disable 8002
+
+return
+", NullString, @"Warning 8002 in line 3 at position 6: the syntax ""return;"" is deprecated; consider using ""return null;"" instead
+")]
+	[DataRow(@"#pragma warning disable 8002
+#define A
+return
+", NullString, @"Warning 8002 in line 3 at position 6: the syntax ""return;"" is deprecated; consider using ""return null;"" instead
+")]
+	[DataRow(@"#pragma warning disable multiline 8002
+#pragma warning disable multiline 8011
+
+
+
+return
+#pragma warning restore 8002
+#pragma warning restore 8011
+return
+", NullString, @"Warning 8002 in line 9 at position 6: the syntax ""return;"" is deprecated; consider using ""return null;"" instead
+Warning 8005 in line 9 at position 0: the unreachable code has been detected
+")]
+	[DataRow(@"#pragma warning disable 9002
+return
+", NullString, @"Preprocessor error 100D in line 1 at position 24: expected: warning code - the error or wreck codes are forbidden
+")]
+	[DataRow(@"#pragma warning disable 8002
+return
+#pragma warning restore 8002
+", NullString, @"Preprocessor error 100F in line 3 at position 24: invalid ""#pragma warning restore"" without the ""#pragma warning disable multiline"" with the same code
+")]
+	[DataRow(@"#pragma warning disable multiline 8002
+#pragma warning disable multiline 8002
+
+return
+#pragma warning restore 8002
+#pragma warning restore 8002
+return
+", NullString, @"Preprocessor error 1010 in line 2 at position 34: invalid duplicate of the ""#pragma warning disable multiline"" with the same code
+")]
+	[DataRow(@"#pragma warning disable multiline 8002
+
+return
+#pragma warning restore 8002
+#pragma warning restore 8002
+return
+", NullString, @"Preprocessor error 100F in line 5 at position 24: invalid ""#pragma warning restore"" without the ""#pragma warning disable multiline"" with the same code
+")]
+	[DataRow(@"#pragma warning disable multiline 80Q2
+
+return
+#pragma warning restore 80Q2
+", NullString, @"Preprocessor error 100C in line 1 at position 34: wrong characters in the warning code
+")]
+	[DataRow(@"#pragma warning disable 80Q2
+return
+", NullString, @"Preprocessor error 100C in line 1 at position 24: wrong characters in the warning code
+")]
+	[DataRow(@"#pragma warning disable 8002
+return
+#pragma warning restore 80Q2
+", NullString, @"Preprocessor error 100C in line 3 at position 24: wrong characters in the warning code
+")]
+	[DataRow(@"#pragma warning disable 80a2
+return
+", NullString, @"Preprocessor error 100E in line 1 at position 24: wrong characters in the warning code - the capital letters are used
+")]
+	[DataRow(@"#pragma warning disable multiline 8002
+return
+", NullString, @"Preprocessor error 1011 in line 1 at position 0: invalid ""#pragma warning disable multiline"" without the ""#pragma warning restore"" with the same code
+")]
+	[DataRow(@"#pragma warning disable multiline 8888
+return
+", NullString, @"Preprocessor error 1012 in line 1 at position 38: invalid warning code ""8888""
+")]
+	[DataRow(@"#pragma", NullString, @"Preprocessor error 1007 in line 1 at position 7: unexpected end after the preprocessor directive
+")]
+	[DataRow(@"#pragma warning", NullString, @"Preprocessor error 1007 in line 1 at position 15: unexpected end after the preprocessor directive
+")]
+	[DataRow(@"#pragma
+", NullString, @"Preprocessor error 1000 in line 1 at position 7: expected a preprocessor directive
+")]
+	[DataRow(@"#pragma warning
+", NullString, @"Preprocessor error 100A in line 1 at position 15: expected: ""disable"" or ""restore""
+")]
+	[DataRow(@"#pragma warning disable
+", NullString, @"Preprocessor error 100B in line 1 at position 23: expected: warning code or ""multiline""
+")]
+	[DataRow(@"#pragma warning disable multiline
+", NullString, @"Preprocessor error 1007 in line 1 at position 33: unexpected end after the preprocessor directive
+")]
+	[DataRow(@"#pragma warning restore
+", NullString, @"Preprocessor error 1007 in line 1 at position 23: unexpected end after the preprocessor directive
+")]
+	[DataRow(@"#warning disable 8002
+return
+#warning restore 80Q2
+", NullString, @"Preprocessor error 1009 in line 1 at position 1: unknown preprocessor directive ""#warning""
+")]
+	[DataRow(@"#pragma once
+", NullString, @"Preprocessor error 1009 in line 1 at position 8: unknown preprocessor directive ""#pragma once""
 ")]
 	[DataRow(@"var x = 5
 return ++x

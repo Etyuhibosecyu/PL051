@@ -452,7 +452,7 @@ internal record class TwoValuesExpr(BuiltInMemberCollections C, object Value1, o
 
 	private void GenerateMessage(ref List<String>? errors, ushort code, Index pos, params dynamic[] parameters)
 	{
-		Messages.GenerateMessage(ref errors, code, Lexems[pos].LineN, Lexems[pos].Pos, parameters);
+		C.GenerateMessage(ref errors, code, Lexems[pos].LineN, Lexems[pos].Pos, parameters);
 		if (code >> 12 != 0x8 && ErrorOccurred == 0)
 			ErrorOccurred = 1;
 		if (code >> 12 == 0x9)

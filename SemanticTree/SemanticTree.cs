@@ -15,7 +15,6 @@ global using System.Diagnostics.CodeAnalysis;
 global using System.Globalization;
 global using System.IO;
 global using System.Reflection;
-global using System.Runtime.CompilerServices;
 global using System.Text;
 global using System.Text.RegularExpressions;
 global using System.Threading.Tasks;
@@ -42,6 +41,7 @@ public sealed partial class SemanticTree
 		NotIO,
 		Count,
 		Types,
+		Multiple,
 	}
 	private enum ConstructorProcessingWay : byte
 	{
@@ -145,6 +145,7 @@ public sealed partial class SemanticTree
 		DeclarationAssignment, UnaryAssignment];
 	private static readonly ImmutableArray<string> HypernameKeySequences = [UIThreadAsyncPrefix, UIThreadNonAsyncPrefix,
 		AsyncContextRun, Await];
+	private static readonly BuiltInMemberCollections DummyC = new();
 	private static List<Lexem>? lastLexems;
 
 	public SemanticTree(List<Lexem> lexems, String input, TreeBranch topBranch,
@@ -569,27 +570,27 @@ public sealed partial class SemanticTree
 				return CallState.Internal;
 			}
 		if (!(extra is List<object> paramCollection && paramCollection.Length >= 3 && paramCollection.Length <= 6
-			&& paramCollection[0] is String elem1 && elem1.StartsWith(nameof(Function) + ' ')
+			&& paramCollection[0] is String name && name.StartsWith(nameof(Function) + ' ')
 			&& paramCollection[2] is NStarType ContainerNStarType
 			&& paramCollection[3] is UserDefinedMethodOverloads functions && functions.Length != 0))
 		{
 			GenerateMessage(ref errors, 0x4000, otherPos, 9);
 			return CallState.Internal;
 		}
-		elem1 = elem1[(nameof(Function) + ' ').Length..];
+		name = name[(nameof(Function) + ' ').Length..];
 		if (parsingFunctions.Length != 0 && (parsingFunctions[^1].Value.Attributes & FunctionAttributes.IO) == 0
-			&& (elem1.Contains("And") || elem1.Contains("Choose") || elem1.Contains("Clear")
-			|| elem1.Contains("Copy") && elem1.Length != "Copy".Length
-			|| elem1.Contains(nameof(Dictionary<,>)) || elem1.Contains("Except") || elem1.Contains("HashSet")
-			|| elem1.Contains("InPlace") || elem1.Contains("Insert") || elem1.Contains("Intersect")
-			|| elem1.Contains("Not") || elem1.Contains("Or")
-			|| elem1.Contains("Random") || elem1.Contains("Remove") || elem1.Contains("Replace")
-			|| elem1.Contains("Resize") || elem1.Contains("Reverse")
-			|| elem1.Contains("Set") || elem1.Contains("Shuffle") || elem1.Contains("Sort")
-			|| elem1.Contains("ToLower") || elem1.Contains("ToUpper") || elem1.Contains("Trim")
-			|| elem1.Contains("Union") || elem1.Contains("Xor")))
+			&& (name.Contains("And") || name.Contains("Choose") || name.Contains("Clear")
+			|| name.Contains("Copy") && name.Length != "Copy".Length
+			|| name.Contains(nameof(Dictionary<,>)) || name.Contains("Except") || name.Contains("HashSet")
+			|| name.Contains("InPlace") || name.Contains("Insert") || name.Contains("Intersect")
+			|| name.Contains("Not") || name.Contains("Or")
+			|| name.Contains("Random") || name.Contains("Remove") || name.Contains("Replace")
+			|| name.Contains("Resize") || name.Contains("Reverse")
+			|| name.Contains("Set") || name.Contains("Shuffle") || name.Contains("Sort")
+			|| name.Contains("ToLower") || name.Contains("ToUpper") || name.Contains("Trim")
+			|| name.Contains("Union") || name.Contains("Xor")))
 		{
-			GenerateMessage(ref errors, 0x901C, otherPos, elem1);
+			GenerateMessage(ref errors, 0x901C, otherPos, name);
 			return CallState.NotIO;
 		}
 		var max = functions.Any(x => ProperParameters(x).Length != 0 && (ProperParameters(x)[^1].Attributes
@@ -598,7 +599,7 @@ public sealed partial class SemanticTree
 		var min = functions.Min(x => ProperParameters(x).Count(y => (y.Attributes & ParameterAttributes.Optional) == 0));
 		if (CallParameterNStarTypes.Length > max || CallParameterNStarTypes.Length < min)
 		{
-			GenerateMessage(ref errors, 0x4022, otherPos, elem1, max, min);
+			GenerateMessage(ref errors, 0x4022, otherPos, name, max, min);
 			return CallState.Count;
 		}
 		functions.FilterInPlace(x => ProperParameters(x).Length != 0 && (ProperParameters(x)[^1].Attributes
@@ -610,68 +611,60 @@ public sealed partial class SemanticTree
 		var adaptedInnerResults = RedStarSoftLinq.FillArray(functions.Length,
 			_ => new String[CallParameterNStarTypes.Length + 1]);
 		var extraMessages = new String[CallParameterNStarTypes.Length + 1];
-		int callIndex = 0, functionIndex = 0;
+		var callIndexes = new int[functions.Length];
+		var functionIndexes = new int[functions.Length];
+		var extentOffsets = new int[functions.Length];
+		ListHashSet<int> IncompatibleOverloads = [];
+		ListHashSet<(int OverloadIndex, int ParameterIndex)> BadlyCompatibleOverloads = [];
+		ListHashSet<(int OverloadIndex, int ParameterIndex)> ConversionOverloads = [];
+		ListHashSet<(int OverloadIndex, int ParameterIndex)> ImplicitConversionOverloads = [];
 		if (functions.Length == 1)
 		{
-			var (_, _, ReturnNStarType, Attributes, Parameters, _) = functions[0];
-			var extentOffset = (Attributes & FunctionAttributes.Extent) != 0 ? 1 : 0;
-			callParameterNStarTypes = [extentOffset == 1
+			var (_, _, ReturnNStarType, Attributes, Parameters, _, _) = functions[0];
+			extentOffsets[0] = (Attributes & FunctionAttributes.Extent) != 0 ? 1 : 0;
+			callParameterNStarTypes = [extentOffsets[0] == 1
 				? [.. CallParameterNStarTypes.Prepend(ContainerNStarType)] : CallParameterNStarTypes];
-			if (extentOffset == 1)
+			if (extentOffsets[0] == 1)
 				parameters = [default!, .. parameters];
 			if (Parameters.Length == 0 && parameters.Length != 0)
 			{
-				GenerateMessage(ref errors, 0x4023, otherPos, elem1);
+				GenerateMessage(ref errors, 0x4023, otherPos, name);
 				return CallState.Count;
 			}
 			else if (Parameters.Length == 0)
 				return CallState.Success;
-			else if (Parameters.Any((x, i) => (callIndex = i) >= 0 && (x.Attributes & ParameterAttributes.Params)
-				== ParameterAttributes.Ref && !parameters[callIndex].StartsWith("ref ")))
+			else if (Parameters.Any((x, i) => (callIndexes[0] = i) >= 0 && (x.Attributes & ParameterAttributes.Params)
+				== ParameterAttributes.Ref && !parameters[callIndexes[0]].StartsWith("ref ")))
 			{
-				otherPos = parameterPos[callIndex];
+				otherPos = parameterPos[callIndexes[0]];
 				GenerateMessage(ref errors, 0x9013, otherPos, "ref");
 				return CallState.Success;
 			}
-			else if (Parameters.Any((x, i) => (callIndex = i) >= 0 && (x.Attributes & ParameterAttributes.Params)
-				== ParameterAttributes.Out && !parameters[callIndex].StartsWith("out ")))
+			else if (Parameters.Any((x, i) => (callIndexes[0] = i) >= 0 && (x.Attributes & ParameterAttributes.Params)
+				== ParameterAttributes.Out && !parameters[callIndexes[0]].StartsWith("out ")))
 			{
-				otherPos = parameterPos[callIndex];
+				otherPos = parameterPos[callIndexes[0]];
 				GenerateMessage(ref errors, 0x9013, otherPos, "out");
 				return CallState.Success;
 			}
-			else if (!(callParameterNStarTypes[0].Length
+			else if (callParameterNStarTypes[0].Length
 				>= Parameters.Count(y => (y.Attributes & ParameterAttributes.Optional) == 0)
-				&& callParameterNStarTypes[0].Combine(Parameters).All((x, i) =>
-				TypesAreCompatible(branch, ref innerErrors, x.Item1, FunctionParameterNStarTypes[i]
-				= i == callParameterNStarTypes[0].Length - 1
-				&& (Parameters[^1].Attributes & ParameterAttributes.Params) == ParameterAttributes.Params
-				&& callIndex == Parameters.Length - 1 ? GetListType(x.Item2.Type) : x.Item2.Type,
-				out warnings[functionIndex = callIndex = i], parameters[i],
-				out adaptedInnerResults[0][i]!, out extraMessages[i]!) && (i < extentOffset
-				|| adaptedInnerResults[0][i] is not null))
-				&& callParameterNStarTypes[0].Length <= Parameters.Length)
-				&& !((Parameters[^1].Attributes & ParameterAttributes.Params) == ParameterAttributes.Params
-				&& callIndex == Parameters.Length - 1
-				&& callParameterNStarTypes[0].Skip(functionIndex = callIndex)
-				.All((x, i) => TypesAreCompatible(branch, ref innerErrors, x,
-				Parameters[^1].Type, out warnings[callIndex = functionIndex + i],
-				parameters[callIndex], out adaptedInnerResults[0][callIndex]!, out extraMessages[callIndex]!)
-				&& (callIndex < extentOffset || adaptedInnerResults[0][callIndex] is not null))))
+				&& IsNotCompatible(0, Parameters, extentOffsets[0], parameters)
+				&& IsNotCompatibleParams(0, Parameters, extentOffsets[0], parameters))
 			{
-				var shiftedCallIndex = callIndex
+				var shiftedCallIndex = callIndexes[0]
 					- ((functions[0].Attributes & FunctionAttributes.Extent) != 0 || functionAsExtent ? 1 : 0);
 				otherPos = shiftedCallIndex >= 0 ? branch[shiftedCallIndex].Pos : branch.Parent![0].Pos;
-				GenerateMessage(ref errors, 0x4026, otherPos, extraMessages[callIndex],
-					callParameterNStarTypes[0][callIndex], FunctionParameterNStarTypes[functionIndex],
-					FunctionParameterNStarTypes[callIndex]);
+				GenerateMessage(ref errors, 0x4026, otherPos, extraMessages[callIndexes[0]],
+					callParameterNStarTypes[0][callIndexes[0]], FunctionParameterNStarTypes[functionIndexes[0]],
+					FunctionParameterNStarTypes[callIndexes[0]]);
 				return CallState.Types;
 			}
-			else if (callIndex < warnings.Length && warnings[callIndex])
+			else if (callIndexes[0] < warnings.Length && warnings[callIndexes[0]])
 			{
-				otherPos = parameterPos[callIndex];
-				GenerateMessage(ref errors, 0x4027, otherPos, extraMessages[callIndex],
-					callParameterNStarTypes[0][callIndex], FunctionParameterNStarTypes[functionIndex]);
+				otherPos = parameterPos[callIndexes[0]];
+				GenerateMessage(ref errors, 0x4027, otherPos, extraMessages[callIndexes[0]],
+					callParameterNStarTypes[0][callIndexes[0]], FunctionParameterNStarTypes[functionIndexes[0]]);
 				return CallState.Types;
 			}
 			AddRange(ref errors, innerErrors);
@@ -683,38 +676,27 @@ public sealed partial class SemanticTree
 		var prependedNStarTypes = CallParameterNStarTypes.Prepend(ContainerNStarType).ToList();
 		callParameterNStarTypes = functions
 			.ToList(x => (x.Attributes & FunctionAttributes.Extent) != 0 ? prependedNStarTypes : CallParameterNStarTypes);
-		ListHashSet<int> IncompatibleOverloads = [];
-		ListHashSet<(int OverloadIndex, int ParameterIndex)> BadlyCompatibleOverloads = [];
-		ListHashSet<(int OverloadIndex, int ParameterIndex)> ConversionOverloads = [];
-		var callIndexes = new int[functions.Length];
-		var functionIndexes = new int[functions.Length];
 		for (var j = 0; j < functions.Length; j++)
 		{
-			var (_, _, _, Attributes, Parameters, _) = functions[j];
-			var extentOffset = (Attributes & FunctionAttributes.Extent) != 0 ? 1 : 0;
-			var fullParameters = extentOffset == 1 ? [default!, .. parameters] : parameters;
+			var (_, _, _, Attributes, Parameters, _, _) = functions[j];
+			extentOffsets[j] = (Attributes & FunctionAttributes.Extent) != 0 ? 1 : 0;
+			var fullParameters = extentOffsets[j] == 1 ? [default!, .. parameters] : parameters;
 			if (Parameters.Length == 0 && parameters.Length != 0)
 				continue;
-			else if (!(callParameterNStarTypes[j].Length
+			else if (callParameterNStarTypes[j].Length
 				>= Parameters.Count(y => (y.Attributes & ParameterAttributes.Optional) == 0)
-				&& callParameterNStarTypes[j].Combine(Parameters).All((x, i) =>
-				TypesAreCompatible(branch, ref innerErrors, x.Item1, FunctionParameterNStarTypes[i] = x.Item2.Type,
-				out warnings[functionIndexes[j] = callIndexes[j] = i], fullParameters[i],
-				out adaptedInnerResults[j][i]!, out extraMessages[i]!) && (i < extentOffset
-				|| adaptedInnerResults[j][i] is not null))
-				&& callParameterNStarTypes[j].Length <= Parameters.Length)
-				&& !((Parameters[^1].Attributes & ParameterAttributes.Params) == ParameterAttributes.Params
-				&& callIndexes[j] == Parameters.Length - 1
-				&& callParameterNStarTypes[j].Skip(functionIndexes[j] = callIndexes[j])
-				.All((x, i) => TypesAreCompatible(branch, ref innerErrors, x,
-				Parameters[^1].Type, out warnings[callIndexes[j] = functionIndexes[j] + i],
-				fullParameters[callIndexes[j]], out adaptedInnerResults[j][callIndexes[j]]!, out extraMessages[callIndexes[j]]!)
-				&& (callIndexes[j] < extentOffset || adaptedInnerResults[j][callIndexes[j]] is not null))))
+				&& IsNotCompatible(j, Parameters, extentOffsets[j], fullParameters)
+				&& IsNotCompatibleParams(j, Parameters, extentOffsets[j], fullParameters))
 				IncompatibleOverloads.Add(j);
 			else if (warnings.Any(x => x))
 				_ = warnings.ToList((x, i) => x ? BadlyCompatibleOverloads.Add((j, i)) : default);
-			adaptedInnerResults[j].Combine(fullParameters)
-				.ToList((x, i) => x.Item1 != x.Item2 ? ConversionOverloads.Add((j, i)) : default);
+			var combinedParameters = adaptedInnerResults[j].Combine(fullParameters);
+			for (var i = 0; i < combinedParameters.Length; i++)
+			{
+				var x = combinedParameters[i];
+				if (x.Item1 == x.Item2)
+					ImplicitConversionOverloads.Add((j, i));
+			}
 		}
 		AddRange(ref errors, innerErrors);
 		var thresholdIndexes = callIndexes.IndexesOfMax();
@@ -750,26 +732,58 @@ public sealed partial class SemanticTree
 		ConversionOverloads.FilterInPlace(x => !IncompatibleOverloads.Contains(x.OverloadIndex)
 			|| BadlyCompatibleOverloads.Exists(y => y.OverloadIndex == x.OverloadIndex));
 		var cvoGroups = ConversionOverloads.Group(x => x.ParameterIndex);
+		ImplicitConversionOverloads.FilterInPlace(x => !IncompatibleOverloads.Contains(x.OverloadIndex)
+			|| BadlyCompatibleOverloads.Exists(y => y.OverloadIndex == x.OverloadIndex)
+			|| ConversionOverloads.Exists(y => y.OverloadIndex == x.OverloadIndex));
+		var icvoGroups = ImplicitConversionOverloads.Group(x => x.ParameterIndex);
 		var WellCompatibleOverloads = new Chain(functions.Length).ToHashSet()
 			.ExceptWith(IncompatibleOverloads).ExceptWith(bcoGroups.ConvertAndJoin(x => x).Convert(x => x.OverloadIndex))
-			.ExceptWith(cvoGroups.ConvertAndJoin(x => x).Convert(x => x.OverloadIndex));
+			.ExceptWith(cvoGroups.ConvertAndJoin(x => x).Convert(x => x.OverloadIndex))
+			.ExceptWith(icvoGroups.ConvertAndJoin(x => x).Convert(x => x.OverloadIndex));
 		if (WellCompatibleOverloads.Length != 0)
 		{
-			_ = parameters.ToList((x, i) =>
+			parameters.ForEach((x, i) =>
 			{
 				var extentOffset = (functions[WellCompatibleOverloads[^1]].Attributes & FunctionAttributes.Extent) != 0 ? 1 : 0;
-				return x != CreateVar(adaptedInnerResults[WellCompatibleOverloads[^1]][extentOffset + i],
-					out var adaptedInnerResult)
-					? x.Replace(adaptedInnerResult ?? DefaultNull) : "";
+				if (adaptedInnerResults[WellCompatibleOverloads[^1]][extentOffset + i] is var adaptedInnerResult
+					&& x != adaptedInnerResult)
+					x.Replace(adaptedInnerResult ?? DefaultNull);
 			});
 			branch.Extra = functions[WellCompatibleOverloads[^1]].ReturnNStarType;
 			functions.FilterInPlace((x, index) => WellCompatibleOverloads.Contains(index));
 			return CallState.Success;
 		}
+		else if (ImplicitConversionOverloads.Length != 0)
+		{
+			parameters.ForEach((x, i) =>
+			{
+				var funcIndex = ImplicitConversionOverloads[^1].OverloadIndex;
+				var extentOffset = (functions[funcIndex].Attributes & FunctionAttributes.Extent) != 0 ? 1 : 0;
+				if (adaptedInnerResults[funcIndex][extentOffset + i] is var adaptedInnerResult && x != adaptedInnerResult)
+					x.Replace(adaptedInnerResult ?? DefaultNull);
+			});
+			branch.Extra = functions[ImplicitConversionOverloads[^1].OverloadIndex].ReturnNStarType;
+			functions.FilterInPlace((x, index) => ImplicitConversionOverloads.Any(x => x.OverloadIndex == index));
+			return CallState.Success;
+		}
 		else if (ConversionOverloads.Length != 0)
 		{
-			_ = parameters.ToList((x, i) => x != adaptedInnerResults[ConversionOverloads[^1].OverloadIndex][i]
-				? x.Replace(adaptedInnerResults[ConversionOverloads[^1].OverloadIndex][i] ?? DefaultNull) : "");
+			var combinedOverloads = ConversionOverloads.Convert(x => x.OverloadIndex).ToHashSet()
+				.Convert(SignatureToString).ToHashSet();
+			if (combinedOverloads.Length != 1)
+			{
+				otherPos = branch.FirstPos;
+				GenerateMessage(ref errors, 0x402C, otherPos,
+					String.Join(", ", combinedOverloads[..^1]), combinedOverloads[^1]);
+				return CallState.Multiple;
+			}
+			parameters.ForEach((x, i) =>
+			{
+				var funcIndex = ConversionOverloads[^1].OverloadIndex;
+				var extentOffset = (functions[funcIndex].Attributes & FunctionAttributes.Extent) != 0 ? 1 : 0;
+				if (adaptedInnerResults[funcIndex][extentOffset + i] is var adaptedInnerResult && x != adaptedInnerResult)
+					x.Replace(adaptedInnerResult ?? DefaultNull);
+			});
 			branch.Extra = functions[ConversionOverloads[^1].OverloadIndex].ReturnNStarType;
 			functions.FilterInPlace((x, index) => ConversionOverloads.Any(x => x.OverloadIndex == index));
 			return CallState.Success;
@@ -787,6 +801,67 @@ public sealed partial class SemanticTree
 			? x.Replace(adaptedInnerResults[BadlyCompatibleOverloads[^1].OverloadIndex][i] ?? DefaultNull) : "");
 		branch.Extra = NullType;
 		return CallState.Success;
+		bool IsNotCompatible(int j, ExtendedMethodParameters Parameters, int extentOffset, List<String> fullParameters)
+		{
+			var combinedParameters = callParameterNStarTypes[j].Combine(Parameters);
+			for (var i = 0; i < combinedParameters.Length; i++)
+			{
+				var x = combinedParameters[i];
+				if (!TypesAreCompatible(branch, ref innerErrors, x.Item1, FunctionParameterNStarTypes[i] = x.Item2.Type,
+					out warnings[functionIndexes[j] = callIndexes[j] = i], fullParameters[i],
+					out adaptedInnerResults[j][i]!, out extraMessages[i]!))
+					return true;
+				if (i >= extentOffset && adaptedInnerResults[j][i] is null)
+					return true;
+				if (!x.Item1.Equals(x.Item2.Type))
+					ConversionOverloads.Add((j, i));
+			}
+			if (callParameterNStarTypes[j].Length > Parameters.Length)
+				return true;
+			else
+				return false;
+		}
+		bool IsNotCompatibleParams(int j, ExtendedMethodParameters Parameters, int extentOffset, List<String> fullParameters)
+		{
+			if ((Parameters[^1].Attributes & ParameterAttributes.Params) != ParameterAttributes.Params)
+				return true;
+			if (callIndexes[j] != Parameters.Length - 1)
+				return true;
+			var combinedParameters = callParameterNStarTypes[j].Skip(functionIndexes[j] = callIndexes[j]);
+			for (var i = 0; i < combinedParameters.Length; i++)
+			{
+				var x = combinedParameters[i];
+				if (!TypesAreCompatible(branch, ref innerErrors, x, Parameters[^1].Type,
+					out warnings[callIndexes[j] = functionIndexes[j] + i], fullParameters[callIndexes[j]],
+					out adaptedInnerResults[j][callIndexes[j]]!, out extraMessages[callIndexes[j]]!)
+					&& (callIndexes[j] < extentOffset || adaptedInnerResults[j][callIndexes[j]] is not null))
+					return true;
+				if (!x.Equals(Parameters[^1].Type))
+					ConversionOverloads.Add((j, i));
+			}
+			return false;
+		}
+		String SignatureToString(int functionIndex)
+		{
+			String result = [];
+			if (functions[functionIndex].Location.Name == nameof(Function)
+				&& functions[functionIndex].Location.Container.TryPeek(out var block))
+				result.AddRange(block.ToString());
+			else if (functions[functionIndex].Location.Extra is NStarType ContainerNStarType
+				&& ContainerNStarType.MainType.TryPeek(out block))
+				result.AddRange(block.ToString());
+			if (result.Length != 0)
+				result.Add('.');
+			result.AddRange(name).Add('(');
+			for (var i = 0; i < functions[functionIndex].Parameters.Length; i++)
+			{
+				if (i != 0)
+					result.AddRange(", ");
+				result.AddRange(functions[functionIndex].Parameters[i].Type.ToString());
+			}
+			result.Add(')');
+			return result;
+		}
 	}
 
 	private String CallUser(TreeBranch branch, List<String> parameters, out List<String>? errors, out CallState callState,
@@ -1137,7 +1212,7 @@ public sealed partial class SemanticTree
 		if (C.UserDefinedTypes.TryGetValue(SplitType(branch.Container), out var userDefinedType)
 			&& parameterTypes.Length != 0 && (userDefinedType.Attributes & TypeAttributes.Static) == TypeAttributes.Static)
 			return [];
-		var (Attributes, _, UnsetRequiredProperties, _) = C.UserDefinedConstructors[branch.Container]
+		var (Attributes, _, UnsetRequiredProperties, _, _) = C.UserDefinedConstructors[branch.Container]
 			.FindLast(x => x.Parameters.Equals(parameterTypes, (x, y) => x.Name == y.Name && x.Type.Equals(y.Type)));
 		var (TypeIndexes, _) = new Chain(userDefinedType.Restrictions?.Length ?? 0).BreakFilter(index =>
 			!userDefinedType.Restrictions![index].Package
@@ -1170,7 +1245,7 @@ public sealed partial class SemanticTree
 		result.AddRange(Parameters(branch[^1], parameterTypes, parameterTypes.ToArray(x => x.Name), out var parametersErrors));
 		AddRange(ref errors, parametersErrors);
 		parsingFunctions.Add((branch.Container, nameof(Constructor),
-			new([], [], new(branch.Container, []), FunctionAttributes.None, parameterTypes,
+			new([], [], new(branch.Container, []), FunctionAttributes.None, parameterTypes, [],
 			new("type", 0, []) { Extra = new NStarType(branch.Container, NoBranches) })));
 		result.AddRange("){");
 		if (branch[^1].Name == "Main")
@@ -1245,7 +1320,7 @@ public sealed partial class SemanticTree
 		int callIndex = 0, constructorIndex = 0;
 		if (constructors.Length == 1)
 		{
-			var (_, Parameters, _, _) = constructors[0];
+			var (_, Parameters, _, _, _) = constructors[0];
 			if (Parameters.Length == 0 && parameters.Length != 0)
 			{
 				GenerateMessage(ref errors, 0x4034, otherPos, ConstructingNStarType);
@@ -1293,7 +1368,7 @@ public sealed partial class SemanticTree
 		var constructorIndexes = new int[constructors.Length];
 		for (var j = 0; j < constructors.Length; j++)
 		{
-			var (_, Parameters, _, _) = constructors[j];
+			var (_, Parameters, _, _, _) = constructors[j];
 			if (Parameters.Length == 0)
 				continue;
 			else if (!(CallParameterNStarTypes.Length
@@ -1347,6 +1422,15 @@ public sealed partial class SemanticTree
 		}
 		else if (ConversionConstructors.Length != 0)
 		{
+			var combinedOverloads = ConversionConstructors.Convert(x => x.ConstructorIndex).ToHashSet()
+				.Convert(SignatureToString).ToHashSet();
+			if (combinedOverloads.Length != 1)
+			{
+				otherPos = branch.FirstPos;
+				GenerateMessage(ref errors, 0x402C, otherPos,
+					String.Join(", ", combinedOverloads[..^1]), combinedOverloads[^1]);
+				return false;
+			}
 			_ = parameters.ToList((x, i) => x != adaptedInnerResults[ConversionConstructors[^1].ConstructorIndex][i]
 				? x.Replace(adaptedInnerResults[ConversionConstructors[^1].ConstructorIndex][i] ?? DefaultNull) : "");
 			branch.Extra = ConstructingNStarType;
@@ -1364,10 +1448,25 @@ public sealed partial class SemanticTree
 			? x.Replace(adaptedInnerResults[BadlyCompatibleConstructors[^1].ConstructorIndex][i] ?? DefaultNull) : "");
 		branch.Extra = ConstructingNStarType;
 		return true;
+		String SignatureToString(int constructorIndex)
+		{
+			String result = [];
+			if (ConstructingNStarType.MainType.TryPeek(out var block))
+				result.AddRange(block.ToString());
+			result.Add('(');
+			for (var i = 0; i < constructors[constructorIndex].Parameters.Length; i++)
+			{
+				if (i != 0)
+					result.AddRange(", ");
+				result.AddRange(constructors[constructorIndex].Parameters[i].Type.ToString());
+			}
+			result.Add(')');
+			return result;
+		}
 	}
 
 	private static UserDefinedMethodOverload ConstructorToFunction(TreeBranch branch, ConstructorOverload x) =>
-		new([], [], new(branch.Container, []), FunctionAttributes.None, x.Parameters, x.Location
+		new([], [], new(branch.Container, []), FunctionAttributes.None, x.Parameters, x.CustomAttributes, x.Location
 			?? new("type", 0, []) { Extra = new NStarType(branch.Container, NoBranches) });
 
 	private static bool ContainsDeclarations(TreeBranch branch)
@@ -2308,7 +2407,7 @@ public sealed partial class SemanticTree
 		String cacheResult = [], notEqualResult = "public static bool operator !=(";
 		var methodsContainer = C.UserDefinedMethods[branch.Container];
 		var data = methodsContainer[name][index];
-		var (RealName, _, ReturnNStarType, Attributes, Parameters, _) = data;
+		var (RealName, _, ReturnNStarType, Attributes, Parameters, _, _) = data;
 		if ((Attributes & FunctionAttributes.Wrong) != 0 || name.StartsWith('?'))
 			return parsedFunctions[(branch.Container, name, index)] = [];
 		if ((Attributes & FunctionAttributes.Private) != 0)
@@ -5201,7 +5300,8 @@ public sealed partial class SemanticTree
 				| (parsingFunctions.Length == 0 || (parsingFunctions[^1].Value.Attributes & FunctionAttributes.IO) != 0
 				? FunctionAttributes.IO : 0),
 				[.. parameterTypes.Convert((x, index) => new ExtendedMethodParameter(x, parameterNames[index],
-				ParameterAttributes.None, []))], new("type", 0, []) { Extra = new NStarType(branch.Container, NoBranches) })));
+				ParameterAttributes.None, []))], [],
+				new("type", 0, []) { Extra = new NStarType(branch.Container, NoBranches) })));
 			result = LambdaClosing(branch, ref errors, result, parameterBranches);
 			parsingFunctions.RemoveAt(^1);
 			variableNameMapping.RemoveAt(^1);
@@ -8791,7 +8891,7 @@ public sealed partial class SemanticTree
 
 	private void GenerateMessage(ref List<String>? errors, ushort code, Index pos, params dynamic[] parameters)
 	{
-		Messages.GenerateMessage(ref errors, code, lexems[pos].LineN, lexems[pos].Pos, parameters);
+		C.GenerateMessage(ref errors, code, lexems[pos].LineN, lexems[pos].Pos, parameters);
 		if (code >> 12 == 0x9)
 			errorOccurred = 2;
 	}
@@ -9015,12 +9115,12 @@ public partial class App : Application
 			}
 			catch (NonExistentPackageException)
 			{
-				Messages.GenerateMessage(ref packageErrors, 0xF010, 0, 0, package);
+				DummyC.GenerateMessage(ref packageErrors, 0xF010, 0, 0, package);
 				break;
 			}
 			catch (WrongSignatureException)
 			{
-				Messages.GenerateMessage(ref packageErrors, 0xF011, 0, 0, package);
+				DummyC.GenerateMessage(ref packageErrors, 0xF011, 0, 0, package);
 				break;
 			}
 		}

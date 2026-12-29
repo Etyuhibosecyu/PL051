@@ -122,7 +122,7 @@ public static class MemberChecks
 				| (parameters[index].ParameterType.IsByRef ? ParameterAttributes.Ref : 0)
 				| (parameters[index].IsOut ? ParameterAttributes.Out : 0)
 				| (Attribute.IsDefined(parameters[index], typeof(ParamArrayAttribute)) ? ParameterAttributes.Params : 0),
-				parameters[index].DefaultValue?.ToString() ?? NullString))), [], null));
+				parameters[index].DefaultValue?.ToString() ?? NullString))), [], [], null));
 		}
 		return true;
 	}
@@ -177,7 +177,7 @@ public static class MemberChecks
 				parameters[j] = new(functionParameterTypes[j], parameters[j].Name, parameters[j].Attributes,
 					parameters[j].DefaultValue);
 			}
-			functions = [new(name, [], ReturnNStarType, functionOverload.Attributes, parameters,
+			functions = [new(name, [], ReturnNStarType, functionOverload.Attributes, parameters, [],
 				new("type", 0, []) { Extra = ObjectType })];
 			user = false;
 			return true;
@@ -189,7 +189,7 @@ public static class MemberChecks
 				&& builtInMethods.TryGetValue(name, out var builtInOverloads))
 			{
 				functions = [.. builtInOverloads.Filter(x => (x.Attributes & FunctionAttributes.Wrong) == 0).ToList(x =>
-					new UserDefinedMethodOverload(name, x.Restrictions, x.ReturnNStarType, x.Attributes, x.Parameters,
+					new UserDefinedMethodOverload(name, x.Restrictions, x.ReturnNStarType, x.Attributes, x.Parameters, [],
 					new("type", 0, []) { Extra = new NStarType(container, NoBranches) }))];
 				user = false;
 				return true;
@@ -213,7 +213,7 @@ public static class MemberChecks
 					(x.RestrictionType.MainType.Peek().Name, callParameterTypes[j])), functions[i].Attributes,
 					[.. functions[i].Parameters.Convert(y => new ExtendedMethodParameter(ReplaceExtraType(y.Type,
 					(x.RestrictionType.MainType.Peek().Name, callParameterTypes[j])), y.Name, y.Attributes, y.DefaultValue))],
-					functions[i].Location);
+					functions[i].CustomAttributes, functions[i].Location);
 			}
 		}
 		user = true;
@@ -437,7 +437,7 @@ public static class MemberChecks
 			&& container.ExtraTypes[1].Length == 0 && int.TryParse(container.ExtraTypes[1].Name.AsSpan(), out _))
 			&& container.ExtraTypes[0].Name == "type" && container.ExtraTypes[0].Extra is NStarType TupleItemNStarType)
 		{
-			functions = [new(name, [], GetListType(TupleItemNStarType), FunctionAttributes.None, [],
+			functions = [new(name, [], GetListType(TupleItemNStarType), FunctionAttributes.None, [], [],
 				new("type", 0, []) { Extra = RedStarSoftLinqType })];
 			return true;
 		}
@@ -519,7 +519,7 @@ public static class MemberChecks
 				| (parameters[index].ParameterType.IsByRef ? ParameterAttributes.Ref : 0)
 				| (parameters[index].IsOut ? ParameterAttributes.Out : 0)
 				| (Attribute.IsDefined(parameters[index], typeof(ParamArrayAttribute)) ? ParameterAttributes.Params : 0),
-				parameters[index].DefaultValue?.ToString() ?? NullString))), location));
+				parameters[index].DefaultValue?.ToString() ?? NullString))), [], location));
 		}
 		return true;
 		Type SubstituteType(TreeBranch x)
@@ -623,7 +623,7 @@ public static class MemberChecks
 						parameters[k].DefaultValue);
 				}
 			}
-			functions[i] = new(function.RealName, function.Restrictions, ReturnNStarType, function.Attributes, parameters,
+			functions[i] = new(function.RealName, function.Restrictions, ReturnNStarType, function.Attributes, parameters, [],
 				new("type", 0, []) { Extra = container });
 		}
 		return true;
@@ -772,7 +772,7 @@ public static class MemberChecks
 			return true;
 		for (var i = 0; i < constructors.Length; i++)
 		{
-			var (Attributes, Parameters, UnsetRequiredProperties, _) = constructors[i];
+			var (Attributes, Parameters, UnsetRequiredProperties, _, _) = constructors[i];
 			ExtendedMethodParameters parameters = [.. Parameters.Convert(x =>
 				new ExtendedMethodParameter(x.Type, x.Name, x.Attributes, x.DefaultValue))];
 			var constructorParameterTypes = parameters.ToList(x => x.Type);
@@ -801,7 +801,7 @@ public static class MemberChecks
 						parameters[k].DefaultValue);
 				}
 			}
-			constructors[i] = new(Attributes, parameters, UnsetRequiredProperties, null);
+			constructors[i] = new(Attributes, parameters, UnsetRequiredProperties, [], null);
 		}
 		return true;
 	}

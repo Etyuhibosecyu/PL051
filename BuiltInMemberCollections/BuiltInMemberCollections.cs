@@ -69,6 +69,7 @@ public sealed class LexemTree(char @char, ImmutableArray<LexemTree> nextTree, bo
 
 public sealed class BuiltInMemberCollections
 {
+	public const int HexDigitsInErrorCode = 4;
 	public const string Abstract = "abstract";
 	public const string Break = "break";
 	public const string ElseIf = "else if";
@@ -80,6 +81,7 @@ public sealed class BuiltInMemberCollections
 	public const string ReturnString = "return";
 	public const string Sealed = "sealed";
 	public const string Static = "static";
+	public const string SystemAttributes = "System.Attributes";
 	public const string SystemCollections = "System.Collections";
 	public const string SystemGUI = "System.GUI";
 	public const string SystemGlobalization = "System.Globalization";
@@ -260,6 +262,7 @@ public sealed class BuiltInMemberCollections
 		{ (SystemName, nameof(RedStarRemoveDoubles)), typeof(RedStarRemoveDoubles) },
 		{ (SystemName, nameof(Span<>)), typeof(Span<>) },
 		{ (SystemName, nameof(SystemException)), typeof(SystemException) },
+		{ (SystemAttributes, nameof(ImplicitConversionAttribute)), typeof(ImplicitConversionAttribute) },
 		{ (SystemCollections, nameof(Chain)), typeof(Chain) },
 		{ (SystemCollections, nameof(Dictionary<,>)), typeof(Dictionary<,>) },
 		{ (SystemCollections, nameof(G.KeyNotFoundException)), typeof(G.KeyNotFoundException) },
@@ -1140,6 +1143,14 @@ public sealed class BuiltInMemberCollections
 	/// Sorted by tuple, contains DestType and DestNStarType.ExtraTypes.
 	/// </summary>
 	public static List<NStarType> ImplicitConversionsFromAnything { get; } = [(GetPrimitiveBlockStack(ObjectTypeName), NoBranches), (GetPrimitiveBlockStack(NullString), NoBranches), GetListType(GetPrimitiveType("[this]"))];
+
+	public ListHashSet<string> PrepDefinitions { get; } = CodeStyleRules.Debug ? ["DEBUG"] : [];
+
+	public ListHashSet<(ushort Code, int StartLine, int EndLine)> SuppressedWarnings { get; } = [];
+
+	public List<(string Definition, int Line)> AllowedTechnicalFeatures { get; } = [];
+
+	public static ImmutableHashSet<string> AvailableTechnicalFeatures { get; } = ["LABELED_LOOP"];
 
 	public static G.SortedSet<String> NotImplementedNamespaces { get; } = ["System.Diagnostics", "System.Globalization", "System.Runtime"];
 
