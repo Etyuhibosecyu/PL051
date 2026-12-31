@@ -44,6 +44,7 @@ using System.Net.Sockets;
 using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
 using System.Runtime.Serialization;
 using System.Security.Cryptography;
 using System.Security.Cryptography.Pkcs;
@@ -74,6 +75,8 @@ public sealed class BuiltInMemberCollections
 	public const string Break = "break";
 	public const string ElseIf = "else if";
 	public const string ElseIfNot = "else if!";
+	public const string ExternPrefix = "[DllImport(";
+	public const string ExternSpecifier = ", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode, SetLastError = true)] static extern ";
 	public const string False = "false";
 	public const string LoopWhile = "loop-while";
 	public const string OperatorPrefix = "operator ";
@@ -85,6 +88,7 @@ public sealed class BuiltInMemberCollections
 	public const string SystemCollections = "System.Collections";
 	public const string SystemGUI = "System.GUI";
 	public const string SystemGlobalization = "System.Globalization";
+	public const string SystemUnsafe = "System.Unsafe";
 	public const string WhileString = "while";
 	public const string WhileNot = "while!";
 	private const string ImplicitConversion = "implicit conversion";
@@ -95,7 +99,6 @@ public sealed class BuiltInMemberCollections
 	private const string SystemNet = "System.Net";
 	private const string SystemText = "System.Text";
 	private const string SystemThreading = "System.Threading";
-	private const string SystemUnsafe = "System.Unsafe";
 	private static readonly List<String> NoExtraTypes = [];
 	private static readonly List<String> ExtraTypesT = ["T"];
 	private static readonly BlockStack ExtendedTypeBool = new([new(BlockType.Primitive, BoolTypeName, 1)]);
@@ -119,6 +122,8 @@ public sealed class BuiltInMemberCollections
 	private static readonly ExtendedMethodParameter ExtendedParameterString1 = new(StringType, "string1", ParameterAttributes.None, []);
 	private static readonly ExtendedMethodParameter ExtendedParameterString2 = new(StringType, "string2", ParameterAttributes.None, []);
 	private static readonly ExtendedMethodParameter ExtendedParameterString3 = new(StringType, "string3", ParameterAttributes.None, []);
+
+	public int IndexBase { get; } = CodeStyleRules.ZeroBasedIndexes ? 0 : 1;
 
 	public static SortedSet<String> Keywords { get; } = new(
 		"_", Abstract, Break, "Class", "const", "Constructor", "continue",
@@ -208,6 +213,7 @@ public sealed class BuiltInMemberCollections
 		{ (SystemName, nameof(DayOfWeek)), typeof(DayOfWeek) },
 		{ (SystemName, nameof(DivideByZeroException)), typeof(DivideByZeroException) },
 		{ (SystemName, nameof(Enum)), typeof(Enum) },
+		{ (SystemName, nameof(EntryPointNotFoundException)), typeof(EntryPointNotFoundException) },
 		{ (SystemName, nameof(Environment)), typeof(Environment) },
 		{ (SystemName, nameof(EventArgs)), typeof(EventArgs) },
 		{ (SystemName, nameof(EventHandler)), typeof(EventHandler<>) },
@@ -263,6 +269,7 @@ public sealed class BuiltInMemberCollections
 		{ (SystemName, nameof(Span<>)), typeof(Span<>) },
 		{ (SystemName, nameof(SystemException)), typeof(SystemException) },
 		{ (SystemAttributes, nameof(Attribute)), typeof(Attribute) },
+		{ (SystemAttributes, nameof(DllImportAttribute)), typeof(DllImportAttribute) },
 		{ (SystemAttributes, nameof(ImplicitConversionAttribute)), typeof(ImplicitConversionAttribute) },
 		{ (SystemCollections, nameof(Chain)), typeof(Chain) },
 		{ (SystemCollections, nameof(Dictionary<,>)), typeof(Dictionary<,>) },

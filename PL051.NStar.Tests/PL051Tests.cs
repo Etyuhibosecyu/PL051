@@ -4659,6 +4659,64 @@ return (new MyClass().Secret, new MyClass(""override-secret"").Secret);
 	abstract null Function Push(T item);
 });
 ", NullString, "Ошибок нет")]
+	[DataRow(@"Struct Rectangle
+{
+	int Width;
+	int Height;
+
+	int Function Area()
+	{
+		return Width * Height;
+	}
+
+	Constructor(int width, int height)
+	{
+		Width = width;
+		Height = height;
+	}
+}
+
+var rect = new Rectangle(5, 3);
+return rect.Area();
+", "15", "Ошибок нет")]
+	[DataRow(@"Struct Book
+{
+	string Title { get, init };
+	string Author { get, init };
+	int Pages { get, init };
+
+	Constructor(string title, string author, int pages)
+	{
+		Title = title;
+		Author = author;
+		Pages = pages;
+	}
+}
+
+var book = new Book(""C# in Depth"", ""Jon Skeet"", 600);
+return book;
+", @"(""C# in Depth"", ""Jon Skeet"", 600)", "Ошибок нет")]
+	[DataRow(@"Struct Point
+{
+	int X;
+	int Y;
+}
+
+Point p1 = new(1, 2);
+Point p2 = p1;
+p2.X = 100;
+return p1;
+", "(1, 2)", "Ошибок нет")]
+	[DataRow(@"Class Base { }
+Struct Derived : Base { }
+", NullString, @"Error 2036 in line 2 at position 17: the struct or the interface can be derived only from the interfaces
+")]
+	[DataRow(@"Struct Point
+{
+	abstract null Function Move() { }
+}
+", NullString, @"Error 0017 in line 3 at position 1: the struct members cannot be abstract
+")]
 	[DataRow(@"const [typename T, (abstract Class)] BaseStack = (var T:
 {
 	required typename T2 { get, init };
@@ -8016,7 +8074,7 @@ Class C
 }
 C c = new()
 return (c.Add(3), 3n.Add(4))
-", NullString, @"Error 000E in line 1 at position 30: end of the line must follow the abstract function declaration, ""{"" - the non-abstract one
+", NullString, @"Error 000E in line 1 at position 30: end of the line must follow the abstract or extern function declaration, ""{"" or ""=>"" - the other ones
 Error 2003 in line 1 at position 30: expected: {
 ")]
 	[DataRow(@"int Function Add(int x, int y) => x + y
@@ -8034,7 +8092,7 @@ abstract Class C
 {
 	abstract int Function Add(int v) => v * 10
 }
-", NullString, @"Error 000E in line 4 at position 34: end of the line must follow the abstract function declaration, ""{"" - the non-abstract one
+", NullString, @"Error 000E in line 4 at position 34: end of the line must follow the abstract or extern function declaration, ""{"" or ""=>"" - the other ones
 Error 2012 in line 1 at position 34: expected: identifier or basic expression or expression in round brackets
 Error 2004 in line 4 at position 34: expected: }
 Error 4001 in line 1 at position 41: the identifier ""x"" is not defined in this location
@@ -8652,7 +8710,7 @@ Class D : A
 }
 D d = new()
 return d.Probe()
-", NullString, @"Error 4021 in line 14 at position 9: the function ""D.Probe"" is linked with object instance so it cannot be used in delegate
+", NullString, @"Error 4021 in line 14 at position 9: the function ""D.Probe"" is inaccessible from here
 Error 4046 in line 14 at position 14: this expression is not a function or a delegate, cannot call it
 ")]
 	[DataRow(@"Class Solo
@@ -11013,6 +11071,173 @@ var a = r + 123456
 return a
 ", NullString, @"Error 2026 in line 12 at position 1: the type ""implicit"" is not defined in this location
 ")]
+	[DataRow(@"extern ""user32"" int Function GetSystemMetrics(int index)
+return (GetSystemMetrics(0) > 0, GetSystemMetrics(1) > 0, GetSystemMetrics(43) >= 0)
+", "(true, true, true)", "Ошибок нет")]
+	[DataRow(@"extern ""kernel32"" unsigned int Function GetTickCount()
+extern ""kernel32"" null Function Sleep(unsigned int ms)
+var t1 = GetTickCount()
+Sleep(1)
+var t2 = GetTickCount()
+return t2 > t1
+", "true", "Ошибок нет")]
+	[DataRow(@"extern ""kernel32"" bool Function Beep(unsigned int freq, unsigned int duration)
+return Beep(440, 100)
+", "true", "Ошибок нет")]
+	[DataRow(@"extern ""user32"" bool Function IsWindowVisible(long int hwnd)
+return IsWindowVisible(0)
+", "false", "Ошибок нет")]
+	[DataRow(@"extern ""user32"" int Function GetSystemMetrics(int index)
+return GetSystemMetrics(123456)
+", "0", "Ошибок нет")]
+	[DataRow(@"extern ""user32"" int Function Unknown(int index)
+try
+{
+	Unknown(123456)
+}
+catch (System.EntryPointNotFoundException ex)
+{
+	return ex.Message.ToString()
+}
+catch
+{
+	return int.MinValue
+}
+", "\"Unable to find an entry point named 'Unknown' in DLL 'user32'.\"", "Ошибок нет")]
+	[DataRow(@"extern int Function GetSystemMetrics(int index)
+return (GetSystemMetrics(0) > 0, GetSystemMetrics(1) > 0, GetSystemMetrics(43) >= 0)
+", NullString, @"Error 0020 in line 1 at position 7: expected: library name (as the string, is entered in the quotes)
+")]
+	[DataRow(@"extern ""user32"" int Function Unknown(int index)
+return Unknown(123456)
+", NullString, @"EntryPointNotFoundException: Unable to find an entry point named 'Unknown' in DLL 'user32'.
+ (see %TEMP%\PL051.NStar.log for details)
+")]
+	[DataRow(@"extern ""user32"" int Function GetSystemMetrics(int index) {
+}
+return GetSystemMetrics(123456)
+", NullString, @"Error 000E in line 1 at position 57: end of the line must follow the abstract or extern function declaration, ""{"" or ""=>"" - the other ones
+")]
+	[DataRow(@"extern """" int Function GetSystemMetrics(int index)
+return GetSystemMetrics(123456)
+", NullString, @"Error 0021 in line 1 at position 7: the library name for the extern function cannot be empty
+")]
+	[DataRow(@"Class MyClass
+{
+	extern ""user32"" int Function GetSystemMetrics(int index)
+}
+return (MyClass.GetSystemMetrics(123456), new MyClass().GetSystemMetrics(123456))
+", NullString, @"Error 4021 in line 5 at position 16: the function ""MyClass.GetSystemMetrics"" is inaccessible from here
+Error 4000 in line 5 at position 32: internal compiler error #6
+Error 4021 in line 5 at position 56: the function ""MyClass.GetSystemMetrics"" is inaccessible from here
+Error 4000 in line 5 at position 72: internal compiler error #6
+")]
+	[DataRow(@"extern ""user32"" int Function GetSystemMetrics(int index)
+extern ""user32"" int Function GetSystemMetrics(int index)
+", NullString, @"Error 2032 in line 2 at position 0: the function ""GetSystemMetrics"" with these parameter types is already defined in this region
+")]
+	[DataRow(@"extern Class MyClass
+{
+}
+", NullString, @"Error 0005 in line 1 at position 0: incorrect word or order of words in construction declaration
+")]
+	[DataRow(@"using System
+using System.Collections
+const[typename T : INumber[T], Func[T, Slice[T]]] Sum = (var T: x =>
+{
+	if (x.Length == 0)
+		return T.Zero
+	return x[1] + Sum[T](x[2..])
+})
+() unsigned long long list = (1234567890uL, 123456789012345uL, 12345678901234567890, 77777777uL)
+return Sum[unsigned long long](list.GetSlice())
+", "12345802359335925902", @"Warning 8020 in line 7 at position 20: if you wanted to create an optimized recursion, make so many parameters in the call as in the function, without ""params"", otherwise the optimization will not work
+")]
+	[DataRow(@"using System
+using System.Collections
+const[typename T : INumber[T], Func[T, Slice[T]]] Sum = (var T: x =>
+{
+	if (x.Length == 0)
+		return T.Zero
+	return x[1] + Sum(x[2..])
+})
+() unsigned long long list = (1234567890uL, 123456789012345uL, 12345678901234567890, 77777777uL)
+return Sum(list.GetSlice())
+", "12345802359335925902", "Ошибок нет")]
+	[DataRow(@"using System
+using System.Collections
+const[typename T : INumber[T], Func[T, Slice[T]]] Sum = (var T: x =>
+{
+	if (x.Length == 0)
+		return T.Zero
+	return x[1] + Sum(x[2..])
+})
+() unsigned long long list = 1234567890uL
+return Sum(list.GetSlice())
+", "1234567890", "Ошибок нет")]
+	[DataRow(@"using System
+using System.Collections
+const[typename T : INumber[T], Func[T, Slice[T]]] Sum = (var T: x =>
+{
+	if (x.Length == 0)
+		return T.Zero
+	return x[1] + Sum(x[2..])
+})
+() unsigned long long list = new()
+return Sum(list.GetSlice())
+", "0", "Ошибок нет")]
+	[DataRow(@"using System
+const[(typename A, typename B), Func[(A, B), A, B]] MakePair = (var C: (a, b) => (a, b))
+return MakePair(1, ""x"")
+", "(1, \"x\")", "Ошибок нет")]
+	[DataRow(@"using System
+using System.Collections
+const[typename T : INumber[T], Func[T, Slice[T], int]] Sum = (var U: (x, y) =>
+{
+	if (x.Length == 0)
+		return T.Zero
+	return x[1] + Sum(x[2..], y)
+})
+() unsigned long long list = (1234567890uL, 123456789012345uL, 12345678901234567890, 77777777uL)
+return Sum(list.GetSlice(), 123)
+", "12345802359335925902", "Ошибок нет")]
+	[DataRow(@"using System
+using System.Collections
+const[typename T : INumber[T], Func[T, Slice[T], int]] Product = (var U: (x, y) =>
+{
+	if (x.Length == 0)
+		return T.One
+	return x[1] * Product(x[2..], y)
+})
+() unsigned long long list = (1234567890uL, 123456789012345uL, 12345678901234567890, 77777777uL)
+return Product(list.GetSlice(), 123)
+", "146352605260455694030863669266661843456603368086500", "Ошибок нет")]
+	[DataRow(@"using System
+using System.Collections
+const[typename T, Func[T, Slice[T]]] Sum = (var T: x =>
+{
+	if (x.Length == 0)
+		return T.Zero
+	return x[1] + Sum(x[2..])
+})
+() unsigned long long list = (1234567890uL, 123456789012345uL, 12345678901234567890, 77777777uL)
+return Sum(list.GetSlice())
+", NullString, @"Error 4033 in line 6 at position 11: the type ""typename"" does not contain member ""Zero""
+Error 4006 in line 7 at position 13: cannot apply the operator ""+"" to the types ""T"" and ""T""
+")]
+	[DataRow(@"using System
+using System.Collections
+const[typename T : INumber[T], Func[T, Slice[T]]] Sum = (var U: x =>
+{
+	if (x.Length == 0)
+		return T.Zero
+	return x[1] + Sum(x[2..])
+})
+() string strs = (""a"", ""b"")
+return Sum(strs.GetSlice())
+", NullString, @"Error 4033 in line 6 at position 11: the type ""typename"" does not contain member ""Zero""
+Error 4006 in line 7 at position 13: cannot apply the operator ""+"" to the types ""T"" and ""T""
+")]
 	[DataRow(@"var x = 5
 return ++x
 ", NullString, "Error 2039 in line 2 at position 7: the prefix increment/decrement operators (\"++x\") were removed from PL051"
@@ -11110,7 +11335,7 @@ return (a1, a2, a3, a4, a5, a6)
 		if ((TargetResult is null || result == TargetResult) && (TargetErrors is null || errors == TargetErrors))
 			return;
 		String message = "Error: @\"" + Key.Replace("\"", "\"\"") + "\"";
-		if (result != TargetResult)
+		if (TargetResult is not null && result != TargetResult)
 		{
 			var cpl = result.AsSpan().CommonPrefixLength(TargetResult);
 			var split = TargetResult[..cpl].Split("\r\n");

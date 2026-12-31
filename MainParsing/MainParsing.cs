@@ -493,9 +493,9 @@ public partial class MainParsing : LexemStream
 				else
 					_TBStack[_Stackpos] = new(nameof(Main), [treeBranch]);
 			}
-			else if (_TBStack[_Stackpos]!.Name == nameof(Main)
+			else if (_TBStack[_Stackpos]!.Name.AsSpan() is nameof(Main) or nameof(Try)
 				&& treeBranch.Name.AsSpan() is nameof(Class) or nameof(BlockType.Struct) or nameof(BlockType.Interface)
-				or nameof(Function) or nameof(Constructor) or ReturnString or Break)
+				or nameof(Function) or nameof(Constructor) or nameof(Try) or ReturnString or Break)
 				_TBStack[_Stackpos]?.Add(treeBranch);
 			else if (treeBranch.Name == nameof(Main) && treeBranch.Length == 1
 				&& treeBranch[0].Name.AsSpan() is WhileString or WhileNot && treeBranch[0].Length == 0)
@@ -884,8 +884,10 @@ public partial class MainParsing : LexemStream
 		CheckSuccess();
 		TransformErrorMessage2();
 		pos = blocksToJump[blocksToJumpPos].End;
-		if (success && (C.UserDefinedMethods[blocksToJump[blocksToJumpPos].Container]
-			[blocksToJump[blocksToJumpPos].Name][0].Attributes & FunctionAttributes.New) == FunctionAttributes.Abstract)
+		var attributes = C.UserDefinedMethods[blocksToJump[blocksToJumpPos].Container]
+			[blocksToJump[blocksToJumpPos].Name][0].Attributes;
+		if (success && ((attributes & FunctionAttributes.New) == FunctionAttributes.Abstract
+			|| (attributes & FunctionAttributes.Extern) == FunctionAttributes.Extern))
 		{
 			ioContexts.RemoveAt(^1);
 			SkipSemicolonsAndNewLines();
@@ -1161,7 +1163,7 @@ public partial class MainParsing : LexemStream
 			return _SuccessStack[_Stackpos] = false;
 		if (_TBStack[_Stackpos] is not null
 			&& paramCollection[0] is ParameterAttributes attributes)
-			_TBStack[_Stackpos]!.Extra = attributes;
+			_TBStack[_Stackpos]?.Extra = attributes;
 		if (extra is NStarType NStarType)
 			ValidateLocalName(NStarType);
 		if (!AddExtraAndIdentifier())
@@ -1379,7 +1381,7 @@ public partial class MainParsing : LexemStream
 
 	private bool Attribute2()
 	{
-		if (!success || extra is not NStarType NStarType)
+		if (!success || extra is not NStarType)
 			return IncreaseStack(nameof(Property), currentTask: nameof(Member2), applyCurrentTask: true,
 				currentExtra: new List<object>());
 		if (pos >= end)
@@ -2457,6 +2459,7 @@ public partial class MainParsing : LexemStream
 			return EndWithEmpty();
 		}
 		pos++;
+		IsCurrentLexemTerminator();
 		_TBStack[_Stackpos] = new(nameof(Try), treeBranch, container);
 		return IncreaseStack(nameof(Catch), currentTask: nameof(Try3), applyPos: true, applyCurrentTask: true);
 	}
@@ -2603,6 +2606,7 @@ public partial class MainParsing : LexemStream
 			return EndWithEmpty();
 		}
 		pos++;
+		IsCurrentLexemTerminator();
 		return EndWithAdding(true);
 	}
 
@@ -4470,8 +4474,8 @@ public partial class MainParsing : LexemStream
 			&& C.TempTypes.TryGetValue(container, out var containerTempTypes)
 			&& containerTempTypes.FindLast(x => pos >= x.StartPos && x.EndPos == -1) is var found && found.Name is not null
 			&& C.Variables.TryGetValue(container, out var containerVariables)
-			&& containerVariables.TryGetValue(found.Name, out var VariableNStarType)
-			&& VariableNStarType.Equals(RecursiveType))
+			&& containerVariables.TryGetValue(found.Name, out var variable)
+			&& variable.Type.Equals(RecursiveType))
 		{
 			if (NStarType.ExtraTypes.Length == 1 && NStarType.ExtraTypes[0].Name == "type"
 				&& NStarType.ExtraTypes[0].Extra is NStarType WrongNStarType
@@ -5355,9 +5359,7 @@ public partial class MainParsing : LexemStream
 		}
 		else if (IsLexemOther(pos, [")", "]"]))
 		{
-			if (!(_Stackpos >= 3 && _TaskStack[_Stackpos] == nameof(IdentifierType2)
-				&& _ExtraStack[_Stackpos - 1] is NStarType RecursiveNStarType && RecursiveNStarType.Equals(RecursiveType)))
-				_PosStack[_Stackpos] = ++pos;
+			_PosStack[_Stackpos] = ++pos;
 			_ExtraStack[_Stackpos - 1] = NStarType;
 			_TBStack[_Stackpos] = new("type", pos - 1, container) { Extra = NStarType };
 			return Default();

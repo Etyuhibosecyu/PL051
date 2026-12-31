@@ -165,9 +165,7 @@ internal sealed class SelectionMouseHandler(TextArea textArea) : ITextAreaInputH
 		if (e.DataTransfer.Contains(DataFormat.Text))
 		{
 			e.Handled = true;
-			int visualColumn;
-			bool isAtEndOfLine;
-			var offset = GetOffsetFromMousePosition(e.GetPosition(TextArea.TextView), out visualColumn, out isAtEndOfLine);
+			var offset = GetOffsetFromMousePosition(e.GetPosition(TextArea.TextView), out var visualColumn, out var isAtEndOfLine);
 			if (offset >= 0)
 			{
 				TextArea.Caret.Position = new TextViewPosition(TextArea.Document.GetLocation(offset), visualColumn) { IsAtEndOfLine = isAtEndOfLine };

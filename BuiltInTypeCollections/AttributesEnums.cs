@@ -56,6 +56,7 @@ public enum FunctionAttributes
 	Private = 2,
 	Protected = 4,
 	Internal = 8,
+	Extern = Private | Protected | Internal,
 	Const = 16,
 	Multiconst = 32,
 	Abstract = 64,

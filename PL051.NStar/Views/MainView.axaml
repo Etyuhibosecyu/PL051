@@ -39,7 +39,7 @@
 				<ae:TextEditor
 					x:Name="TextBoxInput"
 					Text='return "Hello, world!"&#x0a;'
-					FontSize="21"
+					FontSize="16"
 					HorizontalAlignment="Stretch"
 					ShowLineNumbers="True"
 					TabIndex="0"

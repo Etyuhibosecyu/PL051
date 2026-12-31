@@ -11,11 +11,13 @@ using AvaloniaEdit.Editing;
 using AvaloniaEdit.Highlighting;
 using AvaloniaEdit.Highlighting.Xshd;
 using AvaloniaEdit.Utils;
+using Microsoft.Win32;
 using MsBox.Avalonia;
 using NStar.Dictionaries;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Xml;
 using static PL051.NStar.NStarType;
 using static PL051.NStar.SemanticTree;
@@ -24,6 +26,8 @@ namespace PL051.NStar.Views;
 
 public partial class MainView : UserControl
 {
+	[LibraryImport("shell32.dll", SetLastError = true)]
+	private static partial void SHChangeNotify(long wEventId, uint uFlags, IntPtr dwItem1, IntPtr dwItem2);
 	private Assembly? compiledAssembly;
 	private int inputHighlightTarget = -1;
 	private readonly String enteredText = [];
@@ -76,6 +80,13 @@ public partial class MainView : UserControl
 			stringSpans[^1].RuleSet.Spans.AddRange(nestedCommentSpans);
 		}
 		_ = TextBoxInput.TextArea.TextView.GetDocumentLineByVisualTop(TextBoxInput.TextArea.TextView.ScrollOffset.Y).LineNumber;
+		if (Environment.ProcessPath is not null)
+			Associate(".n-star-alpha", ".NStar Project", Environment.ProcessPath, ".NStar Project");
+		var args = Environment.GetCommandLineArgs().AsSpan();
+		if (args.Length >= 1)
+			args = args[1..];
+		if (args.Length != 0)
+			_ = OpenCode(args[0]);
 	}
 
 	private void UserControl_SizeChanged(object? sender, SizeChangedEventArgs e)
@@ -252,6 +263,32 @@ public partial class MainView : UserControl
 
 	private void Copyrights_Click(object? sender, RoutedEventArgs e) => CopyrightsView.IsVisible = true;
 
+	public static void Associate(string extension, string progid, string executablePath, string description = "My App")
+	{
+		try
+		{
+			if (!OperatingSystem.IsWindows())
+				return;
+			var classes = Registry.CurrentUser.OpenSubKey("Software", true)?.OpenSubKey("Classes", true);
+			if (classes is null)
+				return;
+			using var keyExt = classes.CreateSubKey(extension);
+			keyExt.SetValue(null, progid); // Значение по умолчанию — ProgId
+			using var keyProg = classes.CreateSubKey(progid);
+			keyProg.SetValue(null, description);
+			keyProg.CreateSubKey("DefaultIcon").SetValue("", $"\"{executablePath}\",0");
+			using var shellOpen = keyProg.CreateSubKey("shell").CreateSubKey("open").CreateSubKey("command");
+			shellOpen.SetValue("", $"\"{executablePath}\" \"%1\""); // %1 — путь к файлу
+			Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\" + extension)
+				?.SetValue("UserChoice", progid);
+			SHChangeNotify(0x08000000, 0, IntPtr.Zero, IntPtr.Zero);
+		}
+		catch
+		{
+			// Do nothing
+		}
+	}
+
 	private void Execute()
 	{
 		ButtonSaveExe.IsEnabled = ButtonSaveCode.IsEnabled = ButtonOpenCode.IsEnabled = ButtonExecute.IsEnabled = false;
@@ -296,9 +333,14 @@ public partial class MainView : UserControl
 			})!);
 		if (fileResult?.Count == 0)
 			return;
-		var filename = fileResult?[0]?.TryGetLocalPath() ?? "";
+		var filename = fileResult?[0]?.TryGetLocalPath();
 		if (string.IsNullOrEmpty(filename))
 			return;
+		await OpenCode(filename);
+	}
+
+	private async Task OpenCode(string filename)
+	{
 		String content;
 		try
 		{
@@ -407,22 +449,29 @@ public partial class MainView : UserControl
 				.Filter(x => x.NodeType == XmlNodeType.Element && x.Name == "MinimumFiles")
 				.ConvertAndJoin(x => x.ChildNodes.OfType<XmlText>()
 				.Filter(y => y.NodeType == XmlNodeType.Text))).LastOrDefault();
-			if (Enum.TryParse(typeof(RuleStrictness), CharactersInLine?.Value, out var strictness)
+			var ZeroBasedIndexes = codeStyle.ConvertAndJoin(x => x.ChildNodes.OfType<XmlElement>()
+				.Filter(x => x.NodeType == XmlNodeType.Element && x.Name == "ZeroBasedIndexes")
+				.ConvertAndJoin(x => x.ChildNodes.OfType<XmlText>()
+				.Filter(y => y.NodeType == XmlNodeType.Text))).LastOrDefault();
+			if (Enum.TryParse<RuleStrictness>(CharactersInLine?.Value, out var strictness)
 				&& strictness is RuleStrictness CharactersInLineStrictness)
 				CodeStyleRules.CharactersInLineStrictness = CharactersInLineStrictness;
-			if (Enum.TryParse(typeof(RuleStrictness), LinesInFunction?.Value, out strictness)
+			if (Enum.TryParse(LinesInFunction?.Value, out strictness)
 				&& strictness is RuleStrictness LinesInFunctionStrictness)
 				CodeStyleRules.LinesInFunctionStrictness = LinesInFunctionStrictness;
-			if (Enum.TryParse(typeof(RuleStrictness), FunctionsInClass?.Value, out strictness)
+			if (Enum.TryParse(FunctionsInClass?.Value, out strictness)
 				&& strictness is RuleStrictness FunctionsInClassStrictness)
 				CodeStyleRules.FunctionsInClassStrictness = FunctionsInClassStrictness;
 			if (bool.TryParse(TestEnvironment?.Value, out var enable))
 				CodeStyleRules.TestEnvironment = enable;
 			if (bool.TryParse(MinimumFiles?.Value, out var minimumFiles))
 				CodeStyleRules.MinimumFiles = minimumFiles;
+			if (bool.TryParse(ZeroBasedIndexes?.Value, out var zeroBasedIndexes))
+				CodeStyleRules.ZeroBasedIndexes = zeroBasedIndexes;
 		}
 		TextBoxInput.Text = content.Remove(0, settings.Length + prefix.Length).ToString();
 		Execute();
+		return;
 	}
 
 	private async Task SaveCode()
@@ -452,6 +501,7 @@ public partial class MainView : UserControl
 				+ "\t\t\t<FunctionsInClass>" + CodeStyleRules.FunctionsInClassStrictness + "</FunctionsInClass>\n"
 				+ "\t\t\t<TestEnvironment>" + CodeStyleRules.TestEnvironment + "</TestEnvironment>\n"
 				+ "\t\t\t<MinimumFiles>" + CodeStyleRules.MinimumFiles + "</MinimumFiles>\n"
+				+ "\t\t\t<ZeroBasedIndexes>" + CodeStyleRules.ZeroBasedIndexes + "</ZeroBasedIndexes>\n"
 				+ "\t\t</CodeStyle>\n\t</Properties>\n</Project>\n"
 				+ TextBoxInput.Text);
 		}

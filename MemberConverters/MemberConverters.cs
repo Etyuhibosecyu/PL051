@@ -103,15 +103,15 @@ public static class MemberConverters
 		if (function.AsSpan() is nameof(parameters.RemoveAt)
 			or nameof(parameters.RemoveEnd) or nameof(parameters.Reverse) && parameters.Length >= 1
 			|| function.AsSpan() is nameof(parameters.GetRange) or nameof(parameters.Remove) && parameters.Length == 2)
-			parameters[0].Insert('(').AddRange(") - 1");
+			parameters[0].Insert('(').AddRange(") - ").AddRange(C.IndexBase.ToString());
 		if (function.AsSpan() is nameof(parameters.IndexOf) or nameof(parameters.LastIndexOf)
 			or nameof(Grid.SetColumn) or nameof(Grid.SetRow) && parameters.Length >= 2)
-			parameters[1].Insert('(').AddRange(") - 1");
+			parameters[1].Insert('(').AddRange(") - ").AddRange(C.IndexBase.ToString());
 		if (function.AsSpan() is nameof(Parallel.For) && parameters.Length >= 2)
-			parameters[1].Insert('(').AddRange(") + 1");
+			parameters[1].Insert('(').AddRange(") + ").AddRange(C.IndexBase.ToString());
 		result.AddRange(String.Join(", ", parameters)).Add(')');
 		if (function.AsSpan() is nameof(parameters.IndexOf) or nameof(parameters.LastIndexOf))
-			result.Insert('(').AddRange(") + 1");
+			result.Insert('(').AddRange(") + ").AddRange(C.IndexBase.ToString());
 		return result;
 	}
 

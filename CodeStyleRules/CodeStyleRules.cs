@@ -11,6 +11,7 @@ public static class CodeStyleRules
 	public static bool Debug { get; set; } = true;
 	public static bool MinimumFiles { get; set; } = true;
 	public static bool TestEnvironment { get; set; }
+	public static bool ZeroBasedIndexes { get; set; }
 	public static int MaxCharactersInLine => _charactersInLine[CharactersInLineStrictness];
 	public static int MaxLinesInFunction => _linesInFunction[LinesInFunctionStrictness];
 	public static int MaxFunctionsInClass => _functionsInClass[FunctionsInClassStrictness];

@@ -567,6 +567,7 @@ public class LexemStream
 	{
 		prevPos = pos;
 		var attributes = FunctionAttributes.None;
+		List<NStarType> customAttributes = [];
 		String name;
 		BlockStack container = new(nestedBlocksChain);
 		GetBlockStart();
@@ -584,6 +585,28 @@ public class LexemStream
 		}
 		else
 			CheckKeywordAndGenerateError(0x000A, Static);
+		if (IsPrevPosLexemKeyword("extern"))
+		{
+			var alreadyDefined = attributes & FunctionAttributes.Extern;
+			if (alreadyDefined == FunctionAttributes.Private || (attributes & FunctionAttributes.Static) != 0)
+				GenerateMessage(0x8026, prevPos);
+			else if (alreadyDefined != 0)
+				GenerateMessage(0x001F, prevPos);
+			attributes |= FunctionAttributes.Static | FunctionAttributes.Extern;
+			prevPos++;
+			if (IsEnd() || lexems[prevPos].Type != LexemType.String)
+				GenerateMessage(0x0020, prevPos);
+			else if (lexems[prevPos].String == "\"\"")
+			{
+				GenerateMessage(0x0021, prevPos);
+				prevPos++;
+			}
+			else
+			{
+				customAttributes.Add(new(DllImportAttributeBlockStack, [new(lexems[prevPos].String, 0, [])]));
+				prevPos++;
+			}
+		}
 		if (IsPrevPosLexemKeyword("new"))
 			attributes |= (FunctionAttributes)AddAttribute("new", FunctionAttributes.New);
 		if (IsPrevPosLexemKeyword(Sealed))
@@ -645,19 +668,21 @@ public class LexemStream
 				GenerateUnexpectedEndError();
 				return;
 			}
-			else if (!((attributes & FunctionAttributes.New) == FunctionAttributes.Abstract ? IsCurrentLexemOther("\r\n")
-				: IsCurrentLexemOperator("=>") || IsCurrentLexemOther("{")
+			else if (!((attributes & FunctionAttributes.New) == FunctionAttributes.Abstract
+				|| (attributes & FunctionAttributes.Extern) == FunctionAttributes.Extern
+				? IsCurrentLexemOther("\r\n") : IsCurrentLexemOperator("=>") || IsCurrentLexemOther("{")
 				|| pos + 1 < lexems.Length && IsCurrentLexemOther("\r\n") && IsLexemOther(pos + 1, "{")))
 				GenerateMessage(0x000E, pos);
 		}
 		GetFigureBracketAndSetBlock(BlockType.Function, name, attributes,
-			() => SetFunctionBlock(attributes, name, container, blockStart));
+			() => SetFunctionBlock(attributes, name, container, blockStart, customAttributes));
 	}
 
 	private void Operator()
 	{
 		prevPos = pos;
 		var attributes = FunctionAttributes.None;
+		List<NStarType> customAttributes = [];
 		String name;
 		BlockStack container = new(nestedBlocksChain);
 		GetBlockStart();
@@ -729,16 +754,17 @@ public class LexemStream
 				GenerateUnexpectedEndError();
 				return;
 			}
-			else if (!((attributes & FunctionAttributes.New) == FunctionAttributes.Abstract ? IsCurrentLexemOther("\r\n")
-				: IsCurrentLexemOperator("=>") || IsCurrentLexemOther("{")
+			else if (!((attributes & FunctionAttributes.New) == FunctionAttributes.Abstract
+				? IsCurrentLexemOther("\r\n") : IsCurrentLexemOperator("=>") || IsCurrentLexemOther("{")
 				|| pos + 1 < lexems.Length && IsCurrentLexemOther("\r\n") && IsLexemOther(pos + 1, "{")))
 				GenerateMessage(0x000E, pos);
 		}
 		GetFigureBracketAndSetBlock(BlockType.Function, name, attributes,
-			() => SetFunctionBlock(attributes, name, container, blockStart));
+			() => SetFunctionBlock(attributes, name, container, blockStart, customAttributes));
 	}
 
-	private void SetFunctionBlock(FunctionAttributes attributes, String name, BlockStack container, int blockStart)
+	private void SetFunctionBlock(FunctionAttributes attributes, String name, BlockStack container, int blockStart,
+		List<NStarType> customAttributes)
 	{
 		C.UserDefinedMethods.TryAdd(container, []);
 		var containerFunctions = C.UserDefinedMethods[container];
@@ -754,8 +780,9 @@ public class LexemStream
 			GenerateMessage(0x8013, blocksToJump[foundIndex].End - 1, CodeStyleRules.MaxFunctionsInClass);
 		nameFunctions.Add(new(container.TryPeek(out var block)
 			&& block.BlockType is BlockType.Class or BlockType.Struct or BlockType.Interface or BlockType.Delegate
-			&& !EscapedOperators.Contains(name.ToString()) ? name : RandomVarName().ToNString(),
-			[], (new([new(BlockType.Primitive, "???", 1)]), NoBranches), attributes, [], [],
+			&& !EscapedOperators.Contains(name.ToString())
+			|| (attributes & FunctionAttributes.Extern) == FunctionAttributes.Extern ? name : RandomVarName().ToNString(),
+			[], (new([new(BlockType.Primitive, "???", 1)]), NoBranches), attributes, [], customAttributes,
 			new("type", 0, []) { Extra = new NStarType(container, NoBranches) }));
 		blocksToJump.Add((container, nameof(Function), name, blockStart, pos));
 		if (!(C.UserDefinedFunctionIndexes.TryGetValue(container, out var containerIndexes)
@@ -1041,7 +1068,7 @@ public class LexemStream
 		}
 		while (IsLexemOtherNoEnd("\r\n"))
 			pos++;
-		if (!IsCurrentLexemOther("}"))
+		if (pos < lexems.Length && !IsCurrentLexemOther("}"))
 			pos++;
 	}
 

@@ -36,7 +36,8 @@ public static class Messages
 			0x000B => $"the function \"{parameters[0]}\" is the standard root PL051 function and cannot be redefined",
 			0x000C => "the private and protected types are allowed only inside the other types",
 			0x000D => "the function cannot have same name as its container class",
-			0x000E => "end of the line must follow the abstract function declaration, \"{\" - the non-abstract one",
+			0x000E => "end of the line must follow the abstract or extern function declaration,"
+				+ " \"{\" or \"=>\" - the other ones",
 			0x000F => "the constructors are allowed only inside the classes",
 			0x0010 => parameters[0] + "\" is reserved for next versions of PL051 and cannot be used",
 			0x0011 => "expected: {",
@@ -55,6 +56,9 @@ public static class Messages
 			0x001D => "cannot overload the operator \"!=\" - in PL051 it is created automatically after the operator \"==\"",
 			0x001E => "cannot overload this operator; the overloadable operators are: "
 				+ String.Join(' ', BuiltInMemberCollections.OverloadableOperators),
+			0x001F => "the extern functions cannot be protected and/or internal, they are private",
+			0x0020 => "expected: library name (as the string, is entered in the quotes)",
+			0x0021 => "the library name for the extern function cannot be empty",
 			0x0FFF => parameters[0],
 			0x1000 => "expected a preprocessor directive",
 			0x1001 => "the preprocessor definitions are allowed only before the remaining code",
@@ -216,7 +220,7 @@ public static class Messages
 			0x401F => $"the identifier \"base\" is not defined in this location; if you meant using the base class members,"
 				+ " they do not exist in the static context",
 			0x4020 => $"the function \"{parameters[0]}\" cannot be used in the delegate",
-			0x4021 => $"the function \"{parameters[0]}\" is linked with object instance so it cannot be used in delegate",
+			0x4021 => $"the function \"{parameters[0]}\" is inaccessible from here",
 			0x4022 => $"the function \"{parameters[0]}\" must have " + (parameters[1] == parameters[2]
 				? parameters[1].ToString() : "from " + parameters[2].ToString() + " to " + parameters[1].ToString())
 				+ " parameters",
@@ -384,6 +388,7 @@ public static class Messages
 				" if this is intentional, add the \"new\" keyword, otherwise fix the differences",
 			0x8024 => "the duplication of the implemented interface detected; duplicated type is ignored",
 			0x8025 => "the operators are static implicitly; the word \"static\" is not necessary",
+			0x8026 => "the extern functions are private and static implicitly; these words are not necessary",
 			0x9000 => "unexpected end of code reached; expected: single quote",
 			0x9001 => "there must be a single character or a single escape-sequence in the single quotes",
 			0x9002 => "unexpected end of code reached; expected: double quote",

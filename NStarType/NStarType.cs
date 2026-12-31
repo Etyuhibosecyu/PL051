@@ -1,5 +1,6 @@
 ﻿using System.Collections.Immutable;
 using System.Numerics;
+using System.Runtime.InteropServices;
 
 namespace PL051.NStar;
 
@@ -101,6 +102,8 @@ public readonly record struct NStarType(BlockStack MainType, BranchCollection Ex
 	public static readonly ImmutableArray<BlockStack> TaskBlockStacks = [
 		TaskBlockStack, ValueTaskBlockStack, EmptyTaskBlockStack, ValueEmptyTaskBlockStack
 	];
+	public static readonly BlockStack DllImportAttributeBlockStack = new(new(BlockType.Namespace, SystemName, 1),
+		new(BlockType.Namespace, AttributesName, 1), new(BlockType.Class, nameof(DllImportAttribute), 1));
 
 	public NStarType Copy() =>
 		new(new(MainType), new(ExtraTypes.Convert(x => new TreeBranch(x.Name.Copy(), x.Pos, x.Container)

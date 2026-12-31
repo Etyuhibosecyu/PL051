@@ -928,11 +928,11 @@ public static class TypeConverters
 					srcExpr.AddRange(((String)")").Repeat(DestinationDepth - SourceDepth));
 					destExpr = srcExpr;
 				}
-				if (destinationTypeString is "System."
-					+ nameof(ReadOnlySpan<>) or "System." + nameof(Span<>))
+				if (destinationTypeString is SystemName + "."
+					+ nameof(ReadOnlySpan<>) or SystemName + "." + nameof(Span<>))
 					srcExpr.Add('.').AddRange(nameof(srcExpr.AsSpan)).AddRange("()");
-				if (destinationTypeString is "System.Unsafe."
-					+ nameof(ReadOnlyMemory<>) or "System.Unsafe." + nameof(Memory<>))
+				if (destinationTypeString is SystemUnsafe + "."
+					+ nameof(ReadOnlyMemory<>) or SystemUnsafe + "." + nameof(Memory<>))
 					srcExpr.Add('.').AddRange(nameof(srcExpr.AsMemory)).AddRange("()");
 				return true;
 			}
@@ -968,11 +968,11 @@ public static class TypeConverters
 				}
 				if (!SourceLeafType.Equals(DestinationLeafType))
 					srcExpr.AddRange(new(')', SourceDepth));
-				if (destinationTypeString is "System."
-					+ nameof(ReadOnlySpan<>) or "System." + nameof(Span<>))
+				if (destinationTypeString is SystemName + "."
+					+ nameof(ReadOnlySpan<>) or SystemName + "." + nameof(Span<>))
 					srcExpr.Add('.').AddRange(nameof(srcExpr.AsSpan)).AddRange("()");
-				if (destinationTypeString is "System.Unsafe."
-					+ nameof(ReadOnlyMemory<>) or "System.Unsafe." + nameof(Memory<>))
+				if (destinationTypeString is SystemUnsafe + "."
+					+ nameof(ReadOnlyMemory<>) or SystemUnsafe + "." + nameof(Memory<>))
 					srcExpr.Add('.').AddRange(nameof(srcExpr.AsMemory)).AddRange("()");
 				return true;
 			}
@@ -1050,7 +1050,7 @@ public static class TypeConverters
 				return false;
 			}
 		}
-		if (destinationTypeString is "System." + nameof(ReadOnlySpan<>) or "System." + nameof(Span<>))
+		if (destinationTypeString is SystemName + "." + nameof(ReadOnlySpan<>) or SystemName + "." + nameof(Span<>))
 		{
 			var (SourceDepth, SourceLeafType) = GetTypeDepthAndLeafType(sourceType);
 			var (DestinationDepth, DestinationLeafType) = GetTypeDepthAndLeafType(destinationType);

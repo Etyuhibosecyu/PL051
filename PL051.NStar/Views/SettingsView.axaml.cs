@@ -42,5 +42,12 @@ public partial class SettingsView : UserControl
 		CodeStyleRules.TestEnvironment = CheckBoxTestEnvironment.IsChecked ?? false;
 	}
 
+	private void CheckBoxZeroBasedIndexes_CheckedChanged(object? sender, RoutedEventArgs e)
+	{
+		if (CheckBoxZeroBasedIndexes is null)
+			return;
+		CodeStyleRules.ZeroBasedIndexes = CheckBoxZeroBasedIndexes.IsChecked ?? false;
+	}
+
 	private void Close_Click(object? sender, RoutedEventArgs e) => IsVisible = false;
 }

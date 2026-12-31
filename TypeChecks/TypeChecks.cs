@@ -487,7 +487,9 @@ public static class TypeChecks
 				};
 			}
 			var newElements = branch.Elements.ToList(Substitute);
-			if (branch.Extra is not NStarType ExtraNStarType)
+			if (newElements.Length == 0)
+				return new(branch.Name, branch.Pos, branch.Container) { Extra = branch.Extra };
+			else if (branch.Extra is not NStarType ExtraNStarType)
 				return new(branch.Name, newElements, branch.Container) { Extra = branch.Extra };
 			else if (ExtraNStarType.MainType.TryPeek(out var block) && block.BlockType == BlockType.Extra
 				&& map.TryGetValue(block.Name.ToString(), out var replacement))

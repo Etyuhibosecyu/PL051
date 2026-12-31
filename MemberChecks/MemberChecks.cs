@@ -114,8 +114,7 @@ public static class MemberChecks
 				new(constructorParameterTypes.ToList((x, index) => new ExtendedMethodParameter(TypeMappingBack(x,
 				netType.GetGenericArguments(), [.. CreateVar(container.ExtraTypes.SkipWhile(x =>
 				x.Name != "type" || x.Extra is not NStarType), out var extraTypes)],
-				extraTypes.ToArray(x => x.Name == "type" && x.Extra is NStarType NStarType
-				? C.TypeMapping(NStarType) : typeof(void))).Wrap(y =>
+				extraTypes.ToArray(C.SubstituteType)).Wrap(y =>
 				Attribute.IsDefined(parameters[index], typeof(ParamArrayAttribute)) ? GetSubtype(C, y) : y),
 				parameters[index].Name ?? "x",
 				(parameters[index].IsOptional ? ParameterAttributes.Optional : 0)
@@ -501,7 +500,7 @@ public static class MemberChecks
 				noArrayFunction = true;
 			else if (noArrayFunction && badIndex >= 0)
 				continue;
-			var substitutedTypes = container.ExtraTypes.ToArray(SubstituteType);
+			var substitutedTypes = container.ExtraTypes.ToArray(C.SubstituteType);
 			TreeBranch location = new("type", 0, [])
 			{
 				Extra = TypeMappingBack(netType, netType.GetGenericArguments(), container.ExtraTypes, substitutedTypes)
@@ -522,17 +521,6 @@ public static class MemberChecks
 				parameters[index].DefaultValue?.ToString() ?? NullString))), [], location));
 		}
 		return true;
-		Type SubstituteType(TreeBranch x)
-		{
-			if (x.Name != "type" || x.Extra is not NStarType NStarType)
-				return typeof(void);
-			else if (NStarType.TryWrap(C.TypeMapping, out var extraNetType))
-				return extraNetType;
-			else if (C.TypeExists(SplitType(NStarType.MainType), out extraNetType))
-				return extraNetType;
-			else
-				return typeof(void);
-		}
 	}
 
 	private static bool ProcessProperty(this BuiltInMemberCollections C, NStarType container, ref UserDefinedProperty? property)
@@ -573,14 +561,32 @@ public static class MemberChecks
 		}
 	}
 
-	private static bool ProcessUserDefinedMethod(this BuiltInMemberCollections C, NStarType container,
+	private static bool ProcessUserDefinedMethod(this BuiltInMemberCollections C, NStarType container, String name,
 		List<NStarType> callParameterTypes, UserDefinedMethodOverloads functions)
 	{
 		var mainType = container.MainType;
+		BlockStack matchingBlockStack = default;
 		(BlockStack Container, String Type) matchingType = default;
-		if (!CheckContainer(mainType, x => C.UserDefinedTypes.ContainsKey(matchingType = SplitType(x)), out _))
+		ExtendedRestrictions restrictions = [];
+		if (CheckContainer(mainType,
+			x => C.UserDefinedMethods.TryGetValue(matchingBlockStack = x, out var methods)
+			&& methods.TryGetValue(name, out var overloads) && overloads.Length == 1 && overloads[0].Equals(functions[^1])
+			&& overloads[0].Location.Length == 5
+			&& (overloads[0].Location[4].Name == "Hypername" && overloads[0].Location[4].Length == 1
+			&& overloads[0].Location[4][0].Length == 0
+			&& overloads[0].Location[4].Extra is NStarType GenericNStarType
+			&& restrictions.Add(new(false, GenericNStarType, overloads[0].Location[4][0].Name)).Length != 0
+			|| overloads[0].Location[4].Name == "List"
+			&& overloads[0].Location[4].Elements.All(x => x.Name == "Hypername" && x.Length == 1
+			&& x[0].Length == 0 && x.Extra is NStarType GenericNStarType
+			&& restrictions.Add(new(false, GenericNStarType, x[0].Name)).Length != 0)), out _))
+		{
+			// Everything is done above
+		}
+		else if (!CheckContainer(mainType, x => C.UserDefinedTypes.ContainsKey(matchingType = SplitType(x)), out _))
 			return true;
-		var restrictions = C.UserDefinedTypes[matchingType].Restrictions;
+		else
+			restrictions = C.UserDefinedTypes[matchingType].Restrictions;
 		if (restrictions is null || restrictions.Length == 0)
 			return true;
 		for (var i = 0; i < functions.Length; i++)
@@ -698,6 +704,18 @@ public static class MemberChecks
 		}
 		property = null;
 		return false;
+	}
+
+	private static Type SubstituteType(this BuiltInMemberCollections C, TreeBranch x)
+	{
+		if (x.Name != "type" || x.Extra is not NStarType NStarType)
+			return typeof(void);
+		else if (NStarType.TryWrap(C.TypeMapping, out var extraNetType))
+			return extraNetType;
+		else if (C.TypeExists(SplitType(NStarType.MainType), out extraNetType))
+			return extraNetType;
+		else
+			return typeof(void);
 	}
 
 	public static bool TypeIsFullySpecified(this BuiltInMemberCollections C, NStarType type, BlockStack container)
@@ -822,17 +840,13 @@ public static class MemberChecks
 		{
 			functions = [.. functions.Filter(x => (x.Attributes & FunctionAttributes.Wrong) == 0)];
 			derived = false;
-			return ProcessUserDefinedMethod(C, container, callParameterTypes, functions);
+			return ProcessUserDefinedMethod(C, container, name, callParameterTypes, functions);
 		}
 		ListHashSet<NStarType> baseTypes;
 		if (C.UserDefinedTypes.TryGetValue(SplitType(mainType), out var userDefinedType))
-		{
 			baseTypes = C.GetBaseTypes(new(mainType, NoBranches));
-		}
 		else if (C.UserDefinedTypes.TryGetValue(SplitType(matchingContainer), out userDefinedType))
-		{
 			baseTypes = C.GetBaseTypes(new(matchingContainer, NoBranches));
-		}
 		else
 		{
 			functions = null;
@@ -852,7 +866,7 @@ public static class MemberChecks
 				out functions, out matchingContainer, out _))
 			{
 				derived = true;
-				return ProcessUserDefinedMethod(C, userDefinedType.BaseTypes[i], callParameterTypes, functions);
+				return ProcessUserDefinedMethod(C, userDefinedType.BaseTypes[i], name, callParameterTypes, functions);
 			}
 		}
 		functions = null;

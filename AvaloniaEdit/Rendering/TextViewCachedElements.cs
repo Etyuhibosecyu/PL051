@@ -26,8 +26,7 @@ internal sealed class TextViewCachedElements
 	{
 		_nonPrintableCharacterTexts ??= [];
 
-		TextLine textLine;
-		if (!_nonPrintableCharacterTexts.TryGetValue(text, out textLine))
+		if (!_nonPrintableCharacterTexts.TryGetValue(text, out var textLine))
 		{
 			textLine = FormattedTextElement.PrepareText(TextFormatter.Current, text, properties);
 			_nonPrintableCharacterTexts[text] = textLine;
