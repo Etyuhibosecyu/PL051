@@ -250,6 +250,9 @@ public static class Messages
 				? " - use an addition of zero-length string for this" : ""),
 			0x402C => "cannot select the proper function from " + parameters[0] + " and " + parameters[1]
 				+ " - specify the parameter types more explicitly",
+			0x402D => "there is no applicable overload of the function \"" + parameters[0] + "\" in this location",
+			0x402E => "all the applicable overloads of the function \"" + parameters[0]
+				+ "\" have the limitations which this call does not pass",
 			0x4030 => $"the property \"{parameters[0]}\" is inaccessible from here",
 			0x4031 => $"the property \"{parameters[0]}\" is not defined in this location;" +
 				" multiconst functions cannot use external properties",

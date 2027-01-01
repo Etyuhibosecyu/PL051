@@ -18,8 +18,18 @@ global using String = NStar.Core.String;
 
 namespace PL051.NStar;
 
+public enum RejectionReasons : byte
+{
+	Success,
+	DidNotPassCheck,
+	NoApplicable,
+	NotFound,
+}
+
 public static class MemberChecks
 {
+	private const string Hypername = "Hypername";
+
 	public static bool ConstantExists(this BuiltInMemberCollections C, NStarType container, String name,
 		[MaybeNullWhen(false)] out UserDefinedConstant? constant)
 	{
@@ -193,6 +203,13 @@ public static class MemberChecks
 				user = false;
 				return true;
 			}
+			functions = null;
+			user = false;
+			return false;
+		}
+		if (C.UserDefinedMethods.TryGetValue(container, out var containerMethods)
+			&& containerMethods.ContainsKey(name))
+		{
 			functions = null;
 			user = false;
 			return false;
@@ -422,14 +439,13 @@ public static class MemberChecks
 		return true;
 	}
 
-	public static bool MethodExists(this BuiltInMemberCollections C, NStarType container, String name,
-		List<NStarType> callParameterTypes, List<NStarType> typeParameters,
-		[MaybeNullWhen(false)] out UserDefinedMethodOverloads functions)
+	public static RejectionReasons MethodExists(this BuiltInMemberCollections C, NStarType container, String name,
+		List<NStarType> callParameterTypes, List<NStarType> typeParameters, out UserDefinedMethodOverloads functions)
 	{
 		if (C.UserDefinedTypes.TryGetValue(SplitType(container.MainType), out _))
 		{
-			functions = default;
-			return false;
+			functions = default!;
+			return RejectionReasons.NotFound;
 		}
 		if (name == "ToList" && TypeEqualsToPrimitive(container, TupleName, false)
 			&& (container.ExtraTypes.AllEqual() || container.ExtraTypes.Length == 2
@@ -438,12 +454,12 @@ public static class MemberChecks
 		{
 			functions = [new(name, [], GetListType(TupleItemNStarType), FunctionAttributes.None, [], [],
 				new("type", 0, []) { Extra = RedStarSoftLinqType })];
-			return true;
+			return RejectionReasons.Success;
 		}
 		if (!container.TryWrap(C.TypeMapping, out var netType) && !C.TypeExists(SplitType(container.MainType), out netType))
 		{
-			functions = default;
-			return false;
+			functions = default!;
+			return RejectionReasons.NotFound;
 		}
 		if (container.ExtraTypes.Length == 0)
 		{
@@ -466,12 +482,14 @@ public static class MemberChecks
 		});
 		functions = [];
 		if (validity < 0)
-			return false;
+			return RejectionReasons.NotFound;
 		var noArrayFunction = false;
-		foreach (var method in methods)
+		var rejectionReasons = new RejectionReasons[methods.Length];
+		for (var i = 0; i < methods.Length; i++)
 		{
+			var method = methods[i];
 			if (Attribute.IsDefined(method, typeof(ObsoleteAttribute)))
-				continue;
+				rejectionReasons[i] = RejectionReasons.NotFound;
 			var genericArguments = method.GetGenericArguments();
 			var extentOffset = (method.DeclaringType is null
 				|| method.DeclaringType.IsAbstract && method.DeclaringType.IsSealed)
@@ -482,15 +500,18 @@ public static class MemberChecks
 			var returnNetType = method.ReturnType;
 			var parameters = method.GetParameters();
 			var functionParameterTypes = parameters.ToArray(x => x.ParameterType);
-			for (var i = 0; i < patterns.Length; i++)
+			for (var j = 0; j < patterns.Length; j++)
 			{
-				returnNetType = ReplaceExtraNetType(returnNetType, patterns[i]);
-				for (var j = 0; j < functionParameterTypes.Length; j++)
-					functionParameterTypes[j] = ReplaceExtraNetType(functionParameterTypes[j], patterns[i]);
+				returnNetType = ReplaceExtraNetType(returnNetType, patterns[j]);
+				for (var k = 0; k < functionParameterTypes.Length; k++)
+					functionParameterTypes[k] = ReplaceExtraNetType(functionParameterTypes[k], patterns[j]);
 			}
 			if (extentOffset == 1 && functionParameterTypes[0] != typeof(void)
 				&& !functionParameterTypes[0].IsAssignableFrom(netType))
+			{
+				rejectionReasons[i] = RejectionReasons.NotFound;
 				continue;
+			}
 			var goodIndex = parameters.FindIndex(x => (x.ParameterType.Name.Contains(nameof(List<>))
 				|| x.ParameterType.Name.Contains(nameof(G.IEnumerable<>)))
 				&& !Attribute.IsDefined(x, typeof(ParamArrayAttribute)));
@@ -499,7 +520,10 @@ public static class MemberChecks
 			if (goodIndex >= 0 && badIndex < 0)
 				noArrayFunction = true;
 			else if (noArrayFunction && badIndex >= 0)
+			{
+				rejectionReasons[i] = RejectionReasons.DidNotPassCheck;
 				continue;
+			}
 			var substitutedTypes = container.ExtraTypes.ToArray(C.SubstituteType);
 			TreeBranch location = new("type", 0, [])
 			{
@@ -520,14 +544,18 @@ public static class MemberChecks
 				| (Attribute.IsDefined(parameters[index], typeof(ParamArrayAttribute)) ? ParameterAttributes.Params : 0),
 				parameters[index].DefaultValue?.ToString() ?? NullString))), [], location));
 		}
-		return true;
+		return rejectionReasons.Min();
 	}
 
 	private static bool ProcessProperty(this BuiltInMemberCollections C, NStarType container, ref UserDefinedProperty? property)
 	{
 		Debug.Assert(property is not null);
 		(BlockStack Container, String Type) matchingType = default;
-		if (!CheckContainer(container.MainType, x => C.UserDefinedTypes.ContainsKey(matchingType = SplitType(x)), out _))
+		if (!CheckContainer(container.MainType, x =>
+		{
+			matchingType = SplitType(x);
+			return C.UserDefinedTypes.ContainsKey(matchingType);
+		}, out _))
 			return true;
 		var restrictions = C.UserDefinedTypes[matchingType].Restrictions;
 		if (restrictions is null || restrictions.Length == 0)
@@ -554,41 +582,49 @@ public static class MemberChecks
 		{
 			if (x.Name == "type" && x.Extra is NStarType NStarType)
 				return NStarType;
-			else if (x.Name == "Hypername" && x.Length == 1 && x[0].Name == "type" && x[0].Extra is NStarType NStarType2)
+			else if (x.Name == Hypername && x.Length == 1 && x[0].Name == "type" && x[0].Extra is NStarType NStarType2)
 				return NStarType2;
 			else
 				return NullType;
 		}
 	}
 
-	private static bool ProcessUserDefinedMethod(this BuiltInMemberCollections C, NStarType container, String name,
+	private static RejectionReasons ProcessUserDefinedMethod(this BuiltInMemberCollections C, NStarType container, String name,
 		List<NStarType> callParameterTypes, UserDefinedMethodOverloads functions)
 	{
 		var mainType = container.MainType;
 		BlockStack matchingBlockStack = default;
 		(BlockStack Container, String Type) matchingType = default;
 		ExtendedRestrictions restrictions = [];
-		if (CheckContainer(mainType,
-			x => C.UserDefinedMethods.TryGetValue(matchingBlockStack = x, out var methods)
-			&& methods.TryGetValue(name, out var overloads) && overloads.Length == 1 && overloads[0].Equals(functions[^1])
-			&& overloads[0].Location.Length == 5
-			&& (overloads[0].Location[4].Name == "Hypername" && overloads[0].Location[4].Length == 1
-			&& overloads[0].Location[4][0].Length == 0
-			&& overloads[0].Location[4].Extra is NStarType GenericNStarType
-			&& restrictions.Add(new(false, GenericNStarType, overloads[0].Location[4][0].Name)).Length != 0
-			|| overloads[0].Location[4].Name == "List"
-			&& overloads[0].Location[4].Elements.All(x => x.Name == "Hypername" && x.Length == 1
-			&& x[0].Length == 0 && x.Extra is NStarType GenericNStarType
-			&& restrictions.Add(new(false, GenericNStarType, x[0].Name)).Length != 0)), out _))
+		if (CheckContainer(mainType, x =>
+		{
+			matchingBlockStack = x;
+			return C.UserDefinedMethods.TryGetValue(matchingBlockStack, out var methods)
+				&& methods.TryGetValue(name, out var overloads) && overloads.Length == 1 && overloads[0].Equals(functions[^1])
+				&& overloads[0].Location.Length == 5
+				&& (overloads[0].Location[4].Name == Hypername && overloads[0].Location[4].Length == 1
+				&& overloads[0].Location[4][0].Length == 0
+				&& overloads[0].Location[4].Extra is NStarType GenericNStarType
+				&& restrictions.Add(new(false, GenericNStarType, overloads[0].Location[4][0].Name)).Length != 0
+				|| overloads[0].Location[4].Name == "List"
+				&& overloads[0].Location[4].Elements.All(x => x.Name == Hypername && x.Length == 1
+				&& x[0].Length == 0 && x.Extra is NStarType GenericNStarType
+				&& restrictions.Add(new(false, GenericNStarType, x[0].Name)).Length != 0));
+		}, out _))
 		{
 			// Everything is done above
 		}
-		else if (!CheckContainer(mainType, x => C.UserDefinedTypes.ContainsKey(matchingType = SplitType(x)), out _))
-			return true;
+		else if (!CheckContainer(mainType, x =>
+		{
+			matchingType = SplitType(x);
+			return C.UserDefinedTypes.ContainsKey(matchingType);
+		}, out _))
+			return RejectionReasons.Success;
 		else
 			restrictions = C.UserDefinedTypes[matchingType].Restrictions;
 		if (restrictions is null || restrictions.Length == 0)
-			return true;
+			return RejectionReasons.Success;
+		var rejectionReasons = new RejectionReasons[functions.Length];
 		for (var i = 0; i < functions.Length; i++)
 		{
 			var function = functions[i];
@@ -602,7 +638,7 @@ public static class MemberChecks
 			foreach (var x in extraTypes)
 			{
 				TreeBranch branch;
-				if (x.Name == "Hypername" && x.Length == 1)
+				if (x.Name == Hypername && x.Length == 1)
 					branch = x[0];
 				else
 					branch = x;
@@ -619,6 +655,21 @@ public static class MemberChecks
 				functionParameterTypes, callParameterTypes));
 #pragma warning restore S2234
 #pragma warning restore IDE0079 // Удалить ненужное подавление
+			if (!patterns.GroupIndexes(x => x.ExtraType).All(group => group.Pairs().All(CheckGroups)))
+			{
+				rejectionReasons[i] = RejectionReasons.DidNotPassCheck;
+				continue;
+			}
+			foreach (var pattern in patterns)
+			{
+				if (!CheckContainer(mainType, x => CheckConstraint(x, pattern), out _))
+				{
+					rejectionReasons[i] = RejectionReasons.DidNotPassCheck;
+					break;
+				}
+			}
+			if (rejectionReasons[i] == RejectionReasons.DidNotPassCheck)
+				continue;
 			for (var j = 0; j < patterns.Length; j++)
 			{
 				ReturnNStarType = ReplaceExtraType(ReturnNStarType, patterns[j]);
@@ -631,8 +682,40 @@ public static class MemberChecks
 			}
 			functions[i] = new(function.RealName, function.Restrictions, ReturnNStarType, function.Attributes, parameters, [],
 				new("type", 0, []) { Extra = container });
+			bool CheckGroups((int, int) x)
+			{
+				if (TypesAreCompatible(C, patterns[x.Item1].TypeToInsert, patterns[x.Item2].TypeToInsert,
+					out var warning, [], out var destExpr, out _) && !warning && destExpr is not null)
+				{
+					patterns[x.Item1] = patterns[x.Item2];
+					return true;
+				}
+				if (TypesAreCompatible(C, patterns[x.Item2].TypeToInsert, patterns[x.Item1].TypeToInsert,
+					out warning, [], out destExpr, out _) && !warning && destExpr is not null)
+				{
+					patterns[x.Item2] = patterns[x.Item1];
+					return true;
+				}
+				return false;
+			}
 		}
-		return true;
+		return rejectionReasons.Min();
+		bool CheckConstraint(BlockStack container, (String ExtraType, NStarType TypeToInsert) pattern)
+		{
+			if (!(C.Variables.TryGetValue(container, out var variables)
+				&& variables.TryGetValue(pattern.ExtraType, out var variable)
+				&& variable.Type.MainType.Equals(RecursiveBlockStack)))
+				return false;
+			if (variable.Type.ExtraTypes.Length == 0)
+				return true;
+			if (!(variable.Type.ExtraTypes.Length == 1 && variable.Type.ExtraTypes[0].Name == "type"
+				&& variable.Type.ExtraTypes[0].Extra is NStarType ConstraintNStarType))
+				return false;
+			if (!TypesAreCompatible(C, pattern.TypeToInsert, ReplaceExtraType(ConstraintNStarType, pattern),
+				out var warning, [], out var destExpr, out _) || warning || destExpr is null)
+				return false;
+			return true;
+		}
 	}
 
 	public static bool PropertyExists(this BuiltInMemberCollections C, NStarType container, String name, bool @static,
@@ -722,9 +805,13 @@ public static class MemberChecks
 	{
 		BlockStack partialContainer;
 		String name;
-		if (type.MainType.Length == 0 || type.MainType.Peek().BlockType == BlockType.Extra
-			&& !(UserDefinedPolymorphTypeExists(C, partialContainer = new(type.MainType.SkipLast(1)),
-			name = type.MainType.Peek().Name, out _) || ConstantExists(C, new(partialContainer, NoBranches), name, out _)
+		if (type.MainType.Length == 0)
+			return false;
+		partialContainer = new(type.MainType.SkipLast(1));
+		name = type.MainType.Peek().Name;
+		if (type.MainType.Peek().BlockType == BlockType.Extra
+			&& !(UserDefinedPolymorphTypeExists(C, partialContainer, name, out _)
+			|| ConstantExists(C, new(partialContainer, NoBranches), name, out _)
 			|| type.MainType.Length == 1
 			&& UserDefinedConstantExists(C, container, type.MainType.Peek().Name, out _, out _, out _)))
 			return false;
@@ -783,7 +870,11 @@ public static class MemberChecks
 			.. UserDefinedConstructorsExist(C, userDefinedType.BaseTypes[0], callParameterTypes, out baseConstructors)
 			? baseConstructors : []];
 		(BlockStack Container, String Type) matchingType = default;
-		if (!CheckContainer(mainType, x => C.UserDefinedTypes.ContainsKey(matchingType = SplitType(x)), out _))
+		if (!CheckContainer(mainType, x =>
+		{
+			matchingType = SplitType(x);
+			return C.UserDefinedTypes.ContainsKey(matchingType);
+		}, out _))
 			return true;
 		var restrictions = C.UserDefinedTypes[matchingType].Restrictions;
 		if (restrictions is null || restrictions.Length == 0)
@@ -797,7 +888,7 @@ public static class MemberChecks
 			var typeParameters = container.ExtraTypes.ConvertAndJoin(x => x.Length == 0 ? [x] : x.Elements)
 				.ConvertAndJoin(x =>
 			{
-				if (x.Name == "Hypername" && x.Length == 1)
+				if (x.Name == Hypername && x.Length == 1)
 					x = x[0];
 				if (x.Length == 0 && x.Name == "type" && x.Extra is NStarType NStarType)
 					return new[] { NStarType };
@@ -824,54 +915,53 @@ public static class MemberChecks
 		return true;
 	}
 
-	public static bool UserDefinedFunctionExists(this BuiltInMemberCollections C, NStarType container, String name,
-		List<NStarType> parameterTypes, List<NStarType> typeParameters,
-		[MaybeNullWhen(false)] out UserDefinedMethodOverloads functions) =>
+	public static RejectionReasons UserDefinedFunctionExists(this BuiltInMemberCollections C, NStarType container, String name,
+		List<NStarType> parameterTypes, List<NStarType> typeParameters, out UserDefinedMethodOverloads functions) =>
 		UserDefinedFunctionExists(C, container, name, parameterTypes, typeParameters, out functions, out _, out _);
 
-	public static bool UserDefinedFunctionExists(this BuiltInMemberCollections C, NStarType container, String name,
+	public static RejectionReasons UserDefinedFunctionExists(this BuiltInMemberCollections C, NStarType container, String name,
 		List<NStarType> callParameterTypes, List<NStarType> typeParameters,
-		[MaybeNullWhen(false)] out UserDefinedMethodOverloads functions,
-		[MaybeNullWhen(false)] out BlockStack matchingContainer, out bool derived)
+		out UserDefinedMethodOverloads functions, out BlockStack matchingContainer, out bool derived)
 	{
 		var mainType = container.MainType;
 		if (CheckContainer(mainType, C.UserDefinedMethods.ContainsKey, out matchingContainer)
-			&& C.UserDefinedMethods[matchingContainer].TryGetValue(name, out functions))
+			&& C.UserDefinedMethods[matchingContainer].TryGetValue(name, out functions!))
 		{
 			functions = [.. functions.Filter(x => (x.Attributes & FunctionAttributes.Wrong) == 0)];
 			derived = false;
 			return ProcessUserDefinedMethod(C, container, name, callParameterTypes, functions);
 		}
-		ListHashSet<NStarType> baseTypes;
+		List<NStarType> baseTypes;
 		if (C.UserDefinedTypes.TryGetValue(SplitType(mainType), out var userDefinedType))
-			baseTypes = C.GetBaseTypes(new(mainType, NoBranches));
+			baseTypes = userDefinedType.BaseTypes;
 		else if (C.UserDefinedTypes.TryGetValue(SplitType(matchingContainer), out userDefinedType))
-			baseTypes = C.GetBaseTypes(new(matchingContainer, NoBranches));
+			baseTypes = userDefinedType.BaseTypes;
 		else
 		{
-			functions = null;
+			functions = null!;
 			derived = false;
-			return false;
+			return RejectionReasons.NotFound;
 		}
-		for (var i = 0; i < userDefinedType.BaseTypes.Length; i++)
+		for (var i = 0; i < baseTypes.Length; i++)
 		{
-			if (userDefinedType.BaseTypes[i].Equals(default) || userDefinedType.BaseTypes[i].Equals(NullType))
+			if (baseTypes[i].Equals(default) || baseTypes[i].Equals(NullType))
 				continue;
-			else if (MethodExists(C, userDefinedType.BaseTypes[i], name, callParameterTypes, typeParameters, out functions))
+			else if (CreateVar(MethodExists(C, baseTypes[i], name, callParameterTypes, typeParameters, out functions!),
+				out var rejectionReasons) != RejectionReasons.NotFound)
 			{
 				derived = true;
-				return true;
+				return rejectionReasons;
 			}
-			else if (UserDefinedFunctionExists(C, userDefinedType.BaseTypes[i], name, callParameterTypes, typeParameters,
-				out functions, out matchingContainer, out _))
+			else if (UserDefinedFunctionExists(C, baseTypes[i], name, callParameterTypes, typeParameters,
+				out functions, out matchingContainer, out _) == RejectionReasons.Success)
 			{
 				derived = true;
-				return ProcessUserDefinedMethod(C, userDefinedType.BaseTypes[i], name, callParameterTypes, functions);
+				return ProcessUserDefinedMethod(C, baseTypes[i], name, callParameterTypes, functions);
 			}
 		}
-		functions = null;
+		functions = null!;
 		derived = false;
-		return false;
+		return RejectionReasons.NotFound;
 	}
 
 	public static bool UserDefinedNonDerivedFunctionExists(this BuiltInMemberCollections C, BlockStack container, String name,

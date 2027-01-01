@@ -2435,10 +2435,11 @@ public sealed partial class SemanticTree
 			if ((AssignmentOperators.Contains(branch[i].Name.ToString()) is var composite && composite
 				? branch[i].Name[..^1] : branch[i].Name) is var operatorName
 				&& OverloadableOperators.Contains(operatorName.ToString())
-				&& (C.UserDefinedFunctionExists(LeftNStarType, OperatorPrefix + operatorName,
-				[LeftNStarType, RightNStarType], [], out var functions) is var leftMember && leftMember
+				&& ((C.UserDefinedFunctionExists(LeftNStarType, OperatorPrefix + operatorName,
+				[LeftNStarType, RightNStarType], [], out var functions) == RejectionReasons.Success)
+				is var leftMember && leftMember
 				|| C.UserDefinedFunctionExists(RightNStarType, OperatorPrefix + operatorName,
-				[LeftNStarType, RightNStarType], [], out functions)) && functions is not null)
+				[LeftNStarType, RightNStarType], [], out functions) == RejectionReasons.Success) && functions is not null)
 			{
 				var ContainerNStarType = leftMember ? LeftNStarType : RightNStarType;
 				List<object> paramCollection = [((String)(nameof(Function) + ' ')).AddRange(operatorName),
@@ -2707,7 +2708,7 @@ public sealed partial class SemanticTree
 		else if (!(C.UserDefinedTypes.TryGetValue(SplitType(branch.Container), out var userDefinedType)
 			&& userDefinedType.BaseTypes.Any(x => !TypeEqualsToPrimitive(baseType = x, NullString)
 			&& C.UserDefinedFunctionExists(baseType, name,
-			Parameters.ToList(x => x.Type), [], out var baseFunctions) && baseFunctions.Length != 0
+			Parameters.ToList(x => x.Type), [], out var baseFunctions) == RejectionReasons.Success && baseFunctions.Length != 0
 			&& CreateVar(baseFunctions.Find(x => (Parameters, x.Parameters).Combine().All(y =>
 			y.Item1.Type.Equals(y.Item2.Type))), out baseFunction) != default)))
 			result.AddRange((userDefinedType.Attributes & TypeAttributes.Static) == TypeAttributes.Sealed
@@ -3240,7 +3241,7 @@ public sealed partial class SemanticTree
 					&& TaskBlockStacks.Contains(AssignmentNStarType.MainType)))
 					WrapIntoAsync(branch, result, property.Value.NStarType);
 			}
-			else if (IsFunctionDeclared(branch, branchName, out var functionErrors,
+			else if (IsFunctionDeclared(branch, branchName, parameterTypes, out var functionErrors,
 				out var functions, out var functionContainer, out _) && functions.Length != 0)
 			{
 				if (constantsDepth != 0)
@@ -3250,9 +3251,9 @@ public sealed partial class SemanticTree
 				}
 				if (functionContainer.Length == 0)
 					HypernamePublicExtendedMethod(branch, branchName, subbranchValues, ref extra,
-						ref errors, prevIndex, functions, MethodProcessingWay.User);
+						ref errors, subbranchValues, prevIndex, functions, MethodProcessingWay.User);
 				else if (HypernameExtendedMethod(branch, branchName, subbranchValues, ref extra, ref errors,
-					prevIndex, new(functionContainer, NoBranches), functions, MethodProcessingWay.UserMethod) is not null)
+					subbranchValues, prevIndex, new(functionContainer, NoBranches), functions, MethodProcessingWay.UserMethod) is not null)
 					return "_";
 				result.AddRange(functions[^1].RealName);
 				branch.Extra = new NStarType(FuncBlockStack,
@@ -3261,16 +3262,27 @@ public sealed partial class SemanticTree
 					new TreeBranch("type", branch.Pos, branch.Container) { Extra = x.Type })]));
 				AddRange(ref errors, functionErrors!);
 			}
-			else if (C.UserDefinedFunctionExists(new(branch.Container, NoBranches), branchName, parameterTypes, [],
-				out functions, out _, out derived) && derived)
+			else if (CreateVar(C.UserDefinedFunctionExists(new(branch.Container, NoBranches), branchName, parameterTypes, [],
+				out functions, out _, out _), out var rejectionReasons) != RejectionReasons.NotFound)
 			{
 				if (constantsDepth != 0)
 				{
 					GenerateMessage(ref errors, 0x4051, branch.Pos);
 					return DefaultNull;
 				}
-				if (HypernameExtendedMethod(branch, branchName, subbranchValues, ref extra, ref errors,
-					prevIndex, new(functionContainer, NoBranches), functions, MethodProcessingWay.UserMethod) is not null)
+				else if (rejectionReasons == RejectionReasons.NoApplicable)
+				{
+					GenerateMessage(ref errors, 0x402D, branch.Pos, branchName);
+					return DefaultNull;
+				}
+				else if (rejectionReasons == RejectionReasons.DidNotPassCheck)
+				{
+					GenerateMessage(ref errors, 0x402E, branch.Pos, branchName);
+					return DefaultNull;
+				}
+				else if (HypernameExtendedMethod(branch, branchName, subbranchValues, ref extra, ref errors,
+					subbranchValues, prevIndex, new(functionContainer, NoBranches), functions, MethodProcessingWay.UserMethod)
+					is not null)
 					return "_";
 				result.AddRange(functions[^1].RealName);
 				branch.Extra = new NStarType(FuncBlockStack,
@@ -3295,7 +3307,7 @@ public sealed partial class SemanticTree
 					return "_";
 				}
 				HypernamePublicExtendedMethod(branch, branchName, subbranchValues, ref extra, ref errors,
-					prevIndex, functions, user ? MethodProcessingWay.User : MethodProcessingWay.General);
+					subbranchValues, prevIndex, functions, user ? MethodProcessingWay.User : MethodProcessingWay.General);
 				result.AddRange(functions[^1].RealName);
 				branch.Extra = new NStarType(FuncBlockStack,
 					new([new("type", branch.Pos, branch.Container) { Extra = functions[^1].ReturnNStarType },
@@ -3650,49 +3662,81 @@ public sealed partial class SemanticTree
 					&& TaskBlockStacks.Contains(AssignmentNStarType.MainType)))
 					WrapIntoAsync(branch, result, property.Value.NStarType);
 			}
-			else if (C.UserDefinedFunctionExists(ContainerNStarType, branchName, parameterTypes, [], out var functions)
-				&& functions.Length != 0)
+			else if (CreateVar(C.UserDefinedFunctionExists(ContainerNStarType, branchName, parameterTypes, [],
+				out var functions), out var rejectionReasons) != RejectionReasons.NotFound && functions.Length != 0)
 			{
 				if (constantsDepth != 0)
 				{
 					GenerateMessage(ref errors, 0x4051, branch.Pos);
 					return DefaultNull;
 				}
+				else if (rejectionReasons == RejectionReasons.NoApplicable)
+				{
+					GenerateMessage(ref errors, 0x402D, branch.Pos, branchName);
+					return DefaultNull;
+				}
+				else if (rejectionReasons == RejectionReasons.DidNotPassCheck)
+				{
+					GenerateMessage(ref errors, 0x402E, branch.Pos, branchName);
+					return DefaultNull;
+				}
 				branch.Extra = functions;
-				if (HypernameExtendedMethod(branch, branchName, subbranchValues, ref extra, ref errors, prevIndex,
-					ContainerNStarType, functions, MethodProcessingWay.UserMethod) is not null)
+				if (HypernameExtendedMethod(branch, branchName, subbranchValues, ref extra, ref errors, subbranchValues,
+					prevIndex, ContainerNStarType, functions, MethodProcessingWay.UserMethod) is not null)
 					return "_";
 				result.AddRange(functions[^1].RealName);
 			}
-			else if ((C.MethodExists(ContainerNStarType, C.FunctionMapping(branchName, parameterTypes, null, null),
-				parameterTypes, [], out functions)
-				|| ContainerNStarType.MainType.Equals(RecursiveBlockStack) && ContainerNStarType.ExtraTypes.Length == 1
+			else if (CreateVar(new[] { C.MethodExists(ContainerNStarType,
+				C.FunctionMapping(branchName, parameterTypes, null, null), parameterTypes, [], out functions),
+				ContainerNStarType.MainType.Equals(RecursiveBlockStack) && ContainerNStarType.ExtraTypes.Length == 1
 				&& ContainerNStarType.ExtraTypes[0].Name == "type"
 				&& ContainerNStarType.ExtraTypes[0].Extra is NStarType ConstraintNStarType3
-				&& C.MethodExists(ConstraintNStarType3, C.FunctionMapping(branchName, parameterTypes, null, null),
-				parameterTypes, [], out functions)) && functions.Length != 0)
+				? C.MethodExists(ConstraintNStarType3, C.FunctionMapping(branchName, parameterTypes, null, null),
+				parameterTypes, [], out functions) : RejectionReasons.Success }.Max(),
+				out rejectionReasons) != RejectionReasons.NotFound && functions.Length != 0)
 			{
 				if (constantsDepth != 0)
 				{
 					GenerateMessage(ref errors, 0x4051, branch.Pos);
 					return DefaultNull;
 				}
+				else if (rejectionReasons == RejectionReasons.NoApplicable)
+				{
+					GenerateMessage(ref errors, 0x402D, branch.Pos, branchName);
+					return DefaultNull;
+				}
+				else if (rejectionReasons == RejectionReasons.DidNotPassCheck)
+				{
+					GenerateMessage(ref errors, 0x402E, branch.Pos, branchName);
+					return DefaultNull;
+				}
 				branch.Extra = functions;
-				if (HypernameMethod(branch, branchName, subbranchValues, ref extra, ref errors, prevIndex,
+				if (HypernameMethod(branch, branchName, subbranchValues, ref extra, ref errors, subbranchValues, prevIndex,
 					ContainerNStarType, functions) is not null)
 					return "_";
 				result.AddRange(functions[^1].RealName);
 			}
-			else if (C.UserDefinedFunctionExists(new(branch.Container, NoBranches), branchName,
-				[ContainerNStarType, .. parameterTypes], [], out functions, out _, out var derived) && derived)
+			else if (CreateVar(C.UserDefinedFunctionExists(new(branch.Container, NoBranches), branchName,
+				[ContainerNStarType, .. parameterTypes], [], out functions, out _, out _),
+				out rejectionReasons) != RejectionReasons.NotFound)
 			{
 				if (constantsDepth != 0)
 				{
 					GenerateMessage(ref errors, 0x4051, branch.Pos);
 					return DefaultNull;
 				}
+				else if (rejectionReasons == RejectionReasons.NoApplicable)
+				{
+					GenerateMessage(ref errors, 0x402D, branch.Pos, branchName);
+					return DefaultNull;
+				}
+				else if (rejectionReasons == RejectionReasons.DidNotPassCheck)
+				{
+					GenerateMessage(ref errors, 0x402E, branch.Pos, branchName);
+					return DefaultNull;
+				}
 				if (HypernameExtendedMethod(branch, branchName, subbranchValues, ref extra, ref errors,
-					prevIndex, ContainerNStarType, functions, MethodProcessingWay.UserMethod) is not null)
+					subbranchValues, prevIndex, ContainerNStarType, functions, MethodProcessingWay.UserMethod) is not null)
 					return "_";
 				result.AddRange(functions[^1].RealName);
 				branch.Extra = new NStarType(FuncBlockStack,
@@ -3718,7 +3762,7 @@ public sealed partial class SemanticTree
 					return "_";
 				}
 				HypernamePublicExtendedMethod(branch, branchName, subbranchValues, ref extra, ref errors,
-					prevIndex, functions, user ? MethodProcessingWay.User : MethodProcessingWay.General);
+					subbranchValues, prevIndex, functions, user ? MethodProcessingWay.User : MethodProcessingWay.General);
 				result.AddRange(functions[^1].RealName);
 				branch.Extra = new NStarType(FuncBlockStack,
 					new([new("type", branch.Pos, branch.Container) { Extra = functions[^1].ReturnNStarType },
@@ -3749,10 +3793,10 @@ public sealed partial class SemanticTree
 		{
 			var otherPos = branch.FirstPos;
 			GenerateMessage(ref errors, 0x4055, otherPos);
-			branch.Parent![branch.Parent.Elements.IndexOf(branch)] = new(NullString, branch.Pos, branch.EndPos, branch.Container)
+			branch.Replace(new(NullString, branch.Pos, branch.EndPos, branch.Container)
 			{
 				Extra = NullType
-			};
+			});
 			this.constantsDepth = constantsDepth;
 			return "_";
 		}
@@ -4081,8 +4125,7 @@ public sealed partial class SemanticTree
 		{
 			UnwrapParameters();
 			if (C.MethodExists(ContainerNStarType, C.FunctionMapping(name, parameterTypes, null, null), parameterTypes,
-				typeParameters, out var functions)
-				&& functions.Length != 0
+				typeParameters, out var functions) == RejectionReasons.Success && functions.Length != 0
 				|| C.ExtendedMethodExists(ContainerNStarType.MainType, name, parameterTypes, out functions, out _)
 				&& functions.Length != 0)
 			{
@@ -4118,9 +4161,10 @@ public sealed partial class SemanticTree
 		}
 		else if ((processingWay == MethodProcessingWay.User
 			&& C.UserDefinedFunctionExists(new(branch.Container, NoBranches), name, parameterTypes,
-			typeParameters, out var functions, out _, out var derived) || processingWay == MethodProcessingWay.UserMethod
+			typeParameters, out var functions, out _, out var derived) == RejectionReasons.Success
+			|| processingWay == MethodProcessingWay.UserMethod
 			&& C.UserDefinedFunctionExists(ContainerNStarType, name, parameterTypes, typeParameters,
-			out functions, out _, out derived)) && functions.Length != 0)
+			out functions, out _, out derived) == RejectionReasons.Success) && functions.Length != 0)
 		{
 			paramCollection[3] = functions;
 			if (derived)
@@ -4169,7 +4213,7 @@ public sealed partial class SemanticTree
 			if (TypeEqualsToPrimitive(ContainerNStarType2, RecursiveTypeName)
 				&& paramCollection.Length == 6 && paramCollection[5] is String elem4 && elem4 == Static
 				&& C.UserDefinedFunctionExists(ContainerNStarType2, name, parameterTypes, typeParameters, out functions)
-				&& functions.Length != 0)
+				== RejectionReasons.Success && functions.Length != 0)
 			{
 				paramCollection[3] = functions;
 				var callResult = CallUser(branch[index], parameters, out innerErrors, out _, extra);
@@ -4186,7 +4230,7 @@ public sealed partial class SemanticTree
 					WrapIntoAsync(branch, result, functions[^1].ReturnNStarType);
 			}
 			else if (C.UserDefinedFunctionExists(ContainerNStarType2, name, parameterTypes, typeParameters,
-				out functions, out _, out derived) && functions.Length != 0)
+				out functions, out _, out derived) == RejectionReasons.Success && functions.Length != 0)
 			{
 				paramCollection[3] = functions;
 				if (derived)
@@ -4212,7 +4256,7 @@ public sealed partial class SemanticTree
 			}
 			else if (C.UserDefinedFunctionExists(new(branch.Container, NoBranches), name,
 				parameterTypes.Insert(ContainerNStarType2), typeParameters,
-				out functions, out _, out derived) && functions.Length != 0)
+				out functions, out _, out derived) == RejectionReasons.Success && functions.Length != 0)
 			{
 				functionAsExtent = true;
 				paramCollection[3] = functions;
@@ -4346,8 +4390,8 @@ public sealed partial class SemanticTree
 	}
 
 	private bool? HypernameExtendedMethod(TreeBranch branch, String name, List<String> parameters,
-		ref object? refExtra, ref List<String>? errors, int prevIndex, NStarType ContainerNStarType,
-		UserDefinedMethodOverloads functions, MethodProcessingWay category)
+		ref object? refExtra, ref List<String>? errors, List<String> subbranchValues, int prevIndex,
+		NStarType ContainerNStarType, UserDefinedMethodOverloads functions, MethodProcessingWay category)
 	{
 		NStarType NStarType;
 		foreach (var function in functions)
@@ -4369,6 +4413,7 @@ public sealed partial class SemanticTree
 			HypernameAddExtra(branch, NStarType, paramCollection, ref refExtra, parameterTypes);
 			PropagateParameterTypes(branch, ref errors, name, function.Parameters.Length != 0
 				&& (function.Parameters[^1].Attributes & ParameterAttributes.Params) == ParameterAttributes.Params,
+				subbranchValues,
 				(function.Attributes & FunctionAttributes.Extent) != 0 ? [.. parameterTypes.Skip(1)] : parameterTypes);
 			return null;
 		}
@@ -4380,7 +4425,8 @@ public sealed partial class SemanticTree
 	}
 
 	private bool? HypernameMethod(TreeBranch branch, String name, List<String> parameters, ref object? refExtra,
-		ref List<String>? errors, int prevIndex, NStarType ContainerNStarType, UserDefinedMethodOverloads functions)
+		ref List<String>? errors, List<String> subbranchValues, int prevIndex, NStarType ContainerNStarType,
+		UserDefinedMethodOverloads functions)
 	{
 		NStarType NStarType;
 		foreach (var function in functions)
@@ -4404,7 +4450,7 @@ public sealed partial class SemanticTree
 			HypernameAddExtra(branch, NStarType, paramCollection, ref refExtra, parameterTypes);
 			PropagateParameterTypes(branch, ref errors, name, function.Parameters.Length != 0
 				&& (function.Parameters[^1].Attributes & ParameterAttributes.Params) == ParameterAttributes.Params,
-				(function.Attributes & FunctionAttributes.Extent) != 0 ? [.. parameterTypes.Skip(1)] : parameterTypes);
+				subbranchValues, (function.Attributes & FunctionAttributes.Extent) != 0 ? [.. parameterTypes.Skip(1)] : parameterTypes);
 			return null;
 		}
 		var otherPos = branch.FirstPos;
@@ -4415,8 +4461,8 @@ public sealed partial class SemanticTree
 	}
 
 	private void HypernamePublicExtendedMethod(TreeBranch branch, String name, List<String> parameters,
-		ref object? refExtra, ref List<String>? errors, int prevIndex, UserDefinedMethodOverloads functions,
-		MethodProcessingWay category)
+		ref object? refExtra, ref List<String>? errors, List<String> subbranchValues, int prevIndex,
+		UserDefinedMethodOverloads functions, MethodProcessingWay category)
 	{
 		foreach (var function in functions)
 		{
@@ -4430,7 +4476,7 @@ public sealed partial class SemanticTree
 			HypernameAddExtra(branch, NStarType, paramCollection, ref refExtra, parameterTypes);
 			if (!PropagateParameterTypes(branch, ref errors, name, function.Parameters.Length != 0
 				&& (function.Parameters[^1].Attributes & ParameterAttributes.Params)
-				== ParameterAttributes.Params, parameterTypes))
+				== ParameterAttributes.Params, subbranchValues, parameterTypes))
 				continue;
 			return;
 		}
@@ -4683,7 +4729,7 @@ public sealed partial class SemanticTree
 			implementedMethods.AddRange(overloads.Convert(x => (wrongMember, x)));
 			if (!baseMethod.IsAbstract)
 				return;
-			if (!C.MethodExists(type, wrongMember, [], [], out var functions))
+			if (C.MethodExists(type, wrongMember, [], [], out var functions) != RejectionReasons.Success)
 			{
 				Fail();
 				return;
@@ -5155,15 +5201,21 @@ public sealed partial class SemanticTree
 		return false;
 	}
 
-	private bool IsFunctionDeclared(TreeBranch branch, String name, out List<String>? errors,
+	private bool IsFunctionDeclared(TreeBranch branch, String name, List<NStarType> parameterTypes, out List<String>? errors,
 		[MaybeNullWhen(false)] out UserDefinedMethodOverloads functions,
 		[MaybeNullWhen(false)] out BlockStack matchingContainer, out object? extra)
 	{
 		errors = default;
-		if (!C.UserDefinedNonDerivedFunctionExists(branch.Container, name, out functions, out matchingContainer))
+		if (CreateVar(C.UserDefinedFunctionExists(new(branch.Container, NoBranches), name, parameterTypes, [],
+			out functions, out matchingContainer, out var derived), out var rejectionReasons) != RejectionReasons.Success
+			|| derived)
 		{
-			if (errors is null || errors.Length == 0)
+			if (rejectionReasons == RejectionReasons.NotFound)
 				GenerateMessage(ref errors, 0x4001, branch.FirstPos, name);
+			else if (rejectionReasons == RejectionReasons.NoApplicable)
+				GenerateMessage(ref errors, 0x402D, branch.FirstPos, name);
+			else if (rejectionReasons == RejectionReasons.DidNotPassCheck)
+				GenerateMessage(ref errors, 0x402E, branch.FirstPos, name);
 			extra = null;
 			return false;
 		}
@@ -7197,7 +7249,7 @@ public sealed partial class SemanticTree
 	}
 
 	private bool PropagateParameterTypes(TreeBranch branch, ref List<String>? errors, String name, bool @params,
-		BranchCollection parameterTypes)
+		List<String> subbranchValues, BranchCollection parameterTypes)
 	{
 		if (branch.Length < 2)
 			return true;
@@ -7210,13 +7262,21 @@ public sealed partial class SemanticTree
 			if (parameterTypes[@params ? ^1 : i].Extra is not NStarType DestinationType)
 				continue;
 			if (x.Extra is not NStarType SourceType
-				|| i >= parameterTypes.Length - 1 && @params && GetSubtype(C, SourceType).Equals(DestinationType)
-				|| !(!TypesAreCompatible(x, ref errors, SourceType, DestinationType, out var warning, [], out _, out _)
-				|| warning || name.StartsWith(nameof(branch.Add)) && GetListType(SourceType).Equals(DestinationType)
-				|| DestinationType.MainType.TryPeek(out var block) && block.Name.Contains("Number")))
+				|| i >= parameterTypes.Length - 1 && @params && GetSubtype(C, SourceType).Equals(DestinationType))
 			{
 				x.Extra = DestinationType;
 				ParseAction(x.Name)(x, out var innerErrors);
+				AddRange(ref errors, innerErrors);
+			}
+			else if (TypesAreCompatible(x, ref errors, SourceType, DestinationType,
+				out var warning, subbranchValues[i].Copy(), out var destExpr, out _) && !warning && destExpr is not null
+				&& !(name.StartsWith(nameof(branch.Add)) && GetListType(SourceType).Equals(DestinationType))
+				&& (!DestinationType.MainType.TryPeek(out var block) || !block.Name.Contains("Number")))
+			{
+				subbranchValues[i] = destExpr;
+				ParseAction(x.Name)(x, out var innerErrors);
+				if (!DestinationType.Equals(NullType))
+					x.Extra = DestinationType;
 				AddRange(ref errors, innerErrors);
 			}
 		}
@@ -8741,7 +8801,7 @@ public sealed partial class SemanticTree
 		if (branch[i - 1].Extra is not NStarType NStarType)
 			NStarType = NullType;
 		var overloaded = C.UserDefinedFunctionExists(NStarType, OperatorPrefix + branch[i].Name,
-			[NStarType], [], out var functions);
+			[NStarType], [], out var functions) == RejectionReasons.Success;
 		if (!(branch[i].Name == "not"
 			|| TypeIsPrimitive(NStarType.MainType) && NStarType.MainType.TryPeek(out var block)
 			&& (branch[i].Name == "^" ? IsSmallInteger(block.Name.ToString())

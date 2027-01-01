@@ -5,10 +5,9 @@ global using System;
 global using System.Diagnostics;
 global using System.Reflection;
 global using static NStar.Core.Extents;
-global using static System.Math;
 global using static PL051.NStar.BuiltInMemberCollections;
 global using static PL051.NStar.NStarType;
-global using static PL051.NStar.TypeChecks;
+global using static System.Math;
 global using G = System.Collections.Generic;
 global using String = NStar.Core.String;
 using NStar.EasyEvalLib;
@@ -16,6 +15,7 @@ using NStar.Mpir;
 using NStar.ParallelHS;
 using NStar.SortedSets;
 using NStar.TreeSets;
+using RedStarMath;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Text;
@@ -33,7 +33,7 @@ public static class TypeConverters
 		nameof(Queue<>), nameof(ParallelHashSet<>), nameof(ReadOnlyMemory<>), nameof(ReadOnlySpan<>),
 		nameof(Slice<>), nameof(SortedDictionary<,>), nameof(SortedSet<>), nameof(Span<>), nameof(Stack<>),
 		nameof(TreeHashSet<>), nameof(TreeSet<>)];
-	private static readonly Random random = new();
+	private static readonly Random random = new(1234567890);
 	private static readonly String DateTime = nameof(DateTime);
 	private static readonly Dictionary<Type, bool> memoizedTypes = [];
 	private static readonly Dictionary<String, Type> memoizedExtraTypes = [];
@@ -802,6 +802,23 @@ public static class TypeConverters
 			destExpr = srcExpr?.Insert("((String)").Add(')');
 			return true;
 		}
+		if (TypeEqualsToPrimitive(sourceType, "list", false) || sourceType.MainType.Length != 0
+			&& sourceType.MainType.Peek().BlockType is BlockType.Class or BlockType.Struct or BlockType.Interface
+			&& CollectionTypesList.Contains(item: sourceType.MainType.ToString().ToNString().GetAfterLast("."))
+			&& sourceType.ExtraTypes.Length == 1 && sourceType.ExtraTypes[0].Name == "type"
+			&& sourceType.ExtraTypes[0].Extra is NStarType CharNStarType && CharNStarType.Equals(CharType))
+		{
+			if (destinationType.Equals(StringType))
+			{
+				destExpr = srcExpr?.Add('.').AddRange(nameof(RedStarSoftLinq.ToNString)).AddRange("()");
+				return true;
+			}
+			else if (destinationType.Equals(UnsafeStringType))
+			{
+				destExpr = srcExpr?.Add('.').AddRange(nameof(ToString)).AddRange("()");
+				return true;
+			}
+		}
 		if (TypeEqualsToPrimitive(sourceType, NullString, false))
 		{
 			destExpr = DefaultNull;
@@ -992,6 +1009,7 @@ public static class TypeConverters
 				{
 					srcExpr.Insert(toInsert);
 					srcExpr.AddRange(((String)")").Repeat(DestinationDepth - SourceDepth - 1));
+					srcExpr.Add('.').AddRange(nameof(RedStarSoftLinq.ToList)).AddRange("()");
 					destExpr = srcExpr;
 				}
 				return true;
@@ -1169,9 +1187,15 @@ public static class TypeConverters
 			UnsignedLongIntTypeName => "ulong",
 			LongLongTypeName => nameof(MpzT),
 			UnsignedLongLongTypeName => nameof(MpuT),
-			"unsigned long real" => "UnsignedLongReal",
 			RealTypeName => "double",
-			ComplexTypeName => "Complex",
+			UnsignedLongRealTypeName => nameof(UnsignedLongReal),
+			UnsignedLongDecimalTypeName => nameof(UnsignedLongDecimal),
+			LongRealTypeName => nameof(LongReal),
+			LongDecimalTypeName => nameof(LongDecimal),
+			ComplexTypeName => nameof(RedStarMath.Complex),
+			DeccomplexTypeName => nameof(Deccomplex),
+			LongComplexTypeName => nameof(LongComplex),
+			LongDeccomplexTypeName => nameof(LongDeccomplex),
 			StringTypeName => nameof(String),
 			RecursiveTypeName => "Type",
 			"universal" => ObjectTypeName,

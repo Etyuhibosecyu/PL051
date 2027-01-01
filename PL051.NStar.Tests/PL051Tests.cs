@@ -5459,6 +5459,273 @@ stringStack.Push(""B"");
 var y = (stringStack.Pop(), stringStack.Peek());
 return (x, y);
 ", @"((10, 5), (""B"", ""A""))", "Ошибок нет")]
+	[DataRow(@"using System.IO;
+try
+{
+	(IO File).ReadAllBytes(@""C:\"");
+}
+", NullString, "Ошибок нет")]
+	[DataRow(@"using System.IO;
+try
+{
+	return (IO File).ReadAllBytes(@""C:\"");
+}
+return true;
+", "true", "Ошибок нет")]
+	[DataRow(@"using System.IO;
+try
+{
+	return (IO File).ReadAllBytes(@""C:\"");
+}
+catch
+{
+	return false;
+}
+return true;
+", "false", "Ошибок нет")]
+	[DataRow(@"using System;
+using System.IO;
+try
+{
+	return (IO File).ReadAllBytes(@""C:\"");
+}
+catch (Exception)
+{
+	return false;
+}
+return true;
+", "false", "Ошибок нет")]
+	[DataRow(@"using System;
+using System.IO;
+try
+{
+	return (IO File).ReadAllBytes(@""C:\"");
+}
+catch (Exception ex)
+{
+	return false;
+}
+return true;
+", "false", "Ошибок нет")]
+	[DataRow(@"using System;
+using System.IO;
+try
+{
+	return (IO File).ReadAllBytes(@""C:\"");
+}
+catch (ex)
+{
+	return false;
+}
+return true;
+", "false", "Ошибок нет")]
+	[DataRow(@"using System;
+using System.IO;
+try
+{
+	return (IO File).ReadAllBytes(@""C:\"");
+}
+catch (Exception ex) if (ex is not IOException)
+{
+	return 1;
+}
+catch
+{
+	return 2;
+}
+return 3;
+", "1", "Ошибок нет")]
+	[DataRow(@"using System;
+using System.IO;
+try
+{
+	return (IO File).ReadAllBytes(@""C:\"");
+}
+catch (ex) if (ex is not IOException)
+{
+	return 1;
+}
+catch
+{
+	return 2;
+}
+return 3;
+", "1", "Ошибок нет")]
+	[DataRow(@"using System;
+using System.IO;
+try
+{
+	() int list = (1, 2, 3);
+	return list.IndexOf(1, 5);
+}
+catch (Exception ex) if (ex is not ArgumentException)
+{
+	return 1;
+}
+catch (Exception ex)
+{
+	return """" + ex.Message;
+}
+return 2;
+", @"""length ('-1') must be a non-negative value. (Parameter 'length')\r\nActual value was -1.""", "Ошибок нет")]
+	[DataRow(@"using System;
+using System.IO;
+try
+{
+	() int list = (1, 2, 3);
+	return list.IndexOf(1, 5);
+}
+catch (ex) if (ex is not ArgumentException)
+{
+	return 1;
+}
+catch (ex)
+{
+	return """" + ex.Message;
+}
+return 2;
+", @"""length ('-1') must be a non-negative value. (Parameter 'length')\r\nActual value was -1.""", "Ошибок нет")]
+	[DataRow(@"using System;
+using System.IO;
+try
+{
+	() int list = (1, 2, 3);
+	return list.IndexOf(1, 5);
+}
+catch (Exception ex) if (ex is not ArgumentException)
+{
+	return 1;
+}
+catch (Exception ex)
+{
+	return """" + ex.Message;
+}
+catch
+{
+	return 2;
+}
+return 3;
+", NullString, @"Error 4001 in line 16 at position 0: the identifier ""catch"" is not defined in this location
+Warning 8005 in line 20 at position 0: the unreachable code has been detected
+")]
+	[DataRow(@"using System;
+using System.IO;
+try
+	return (IO File).ReadAllBytes(@""C:\"");
+catch (Exception ex) if (ex is not IOException)
+{
+	return 1;
+}
+catch
+{
+	return 2;
+}
+return 3;
+", NullString, @"Error 2003 in line 3 at position 3: expected: {
+Error 2008 in line 5 at position 21: expected: end of the line
+Error 2007 in line 5 at position 21: unrecognized construction
+Warning 800E in line 4 at position 1: redundant indent(s) detected
+Warning 8005 in line 7 at position 1: the unreachable code has been detected
+")]
+	[DataRow(@"using System;
+using System.IO;
+try
+{
+	return (IO File).ReadAllBytes(@""C:\"");
+}
+catch
+	return 2;
+return 3;
+", NullString, @"Error 2008 in line 7 at position 5: expected: ""("" or ""{""
+Warning 800E in line 8 at position 1: redundant indent(s) detected
+Warning 8005 in line 9 at position 0: the unreachable code has been detected
+")]
+	[DataRow(@"using System;
+using System.IO;
+try
+{
+	return (IO File).ReadAllBytes(@""C:\"");
+}
+catch (Exception)
+	return 2;
+return 3;
+", NullString, @"Error 2008 in line 7 at position 17: expected: ""if"" or ""{""
+Warning 800E in line 8 at position 1: redundant indent(s) detected
+Warning 8005 in line 9 at position 0: the unreachable code has been detected
+")]
+	[DataRow(@"using System;
+using System.IO;
+try
+{
+	return (IO File).ReadAllBytes(@""C:\"");
+}
+catch (Exception) if (5 > 3)
+	return 2;
+return 3;
+", NullString, @"Error 2003 in line 7 at position 28: expected: {
+Warning 800E in line 8 at position 1: redundant indent(s) detected
+Warning 8005 in line 9 at position 0: the unreachable code has been detected
+")]
+	[DataRow(@"using System;
+using System.IO;
+try
+{
+	return (IO File).ReadAllBytes(@""C:\"");
+}
+catch (5)
+	return 2;
+return 3;
+", NullString, @"Error 2008 in line 7 at position 7: expected: exception type and/or identifier
+Error 2008 in line 7 at position 8: expected: end of the line
+Error 2007 in line 7 at position 8: unrecognized construction
+Warning 800E in line 8 at position 1: redundant indent(s) detected
+Warning 8005 in line 9 at position 0: the unreachable code has been detected
+")]
+	[DataRow(@"using System;
+using System.IO;
+try
+{
+	return (IO File).ReadAllBytes(@""C:\"");
+}
+catch (Exception 5)
+{
+	return 2;
+}
+return 3;
+", NullString, @"Error 2008 in line 7 at position 17: expected: identifier or "")""
+Error 2008 in line 7 at position 18: expected: end of the line
+Error 2007 in line 7 at position 18: unrecognized construction
+Warning 8005 in line 11 at position 0: the unreachable code has been detected
+")]
+	[DataRow(@"using System;
+using System.IO;
+try
+{
+	return (IO File).ReadAllBytes(@""C:\"");
+}
+catch (Exception) when (5 > 3)
+{
+	return 2;
+}
+return 3;
+", NullString, @"Error 2008 in line 7 at position 18: expected: ""if"" or ""{""
+Error 4001 in line 7 at position 18: the identifier ""when"" is not defined in this location
+Warning 8005 in line 11 at position 0: the unreachable code has been detected
+")]
+	[DataRow(@"using System;
+using System.IO;
+try
+{
+	return (IO File).ReadAllBytes(@""C:\"");
+}
+catch (Exception) if 5 > 3
+{
+	return 2;
+}
+return 3;
+", NullString, @"Error 200A in line 7 at position 21: expected: (
+Warning 8005 in line 11 at position 0: the unreachable code has been detected
+")]
 	[DataRow(@"return ((56).ToChar(), 56u.ToChar(), 56L.ToChar(), 56uL.ToChar(), 56LL.ToChar())
 ", "('8', '8', '8', '8', '8')", "Ошибок нет")]
 	[DataRow(@"bool[1000000] tuple = null
@@ -11214,6 +11481,18 @@ return Product(list.GetSlice(), 123)
 ", "146352605260455694030863669266661843456603368086500", "Ошибок нет")]
 	[DataRow(@"using System
 using System.Collections
+const[typename T : INumber[T], Func[T, Slice[T], Slice[T]]] Sum = (var U: (x, y) =>
+{
+	if (x.Length == 0 || y.Length == 0)
+		return T.Zero
+	return x[1] + y[1] + Sum(x[2..], y[2..])
+})
+() unsigned long long list = (1234567890uL, 123456789012345uL, 12345678901234567890, 77777777uL)
+() long real reals = (3.14159, 2.71828, 365.2425)
+return Sum(list.GetSlice(), reals.GetSlice())
+", "12345802359258148000", "Ошибок нет")]
+	[DataRow(@"using System
+using System.Collections
 const[typename T, Func[T, Slice[T]]] Sum = (var T: x =>
 {
 	if (x.Length == 0)
@@ -11235,8 +11514,36 @@ const[typename T : INumber[T], Func[T, Slice[T]]] Sum = (var U: x =>
 })
 () string strs = (""a"", ""b"")
 return Sum(strs.GetSlice())
-", NullString, @"Error 4033 in line 6 at position 11: the type ""typename"" does not contain member ""Zero""
-Error 4006 in line 7 at position 13: cannot apply the operator ""+"" to the types ""T"" and ""T""
+", NullString, @"Error 402E in line 10 at position 7: all the applicable overloads of the function ""Sum"" have the limitations which this call does not pass
+Error 4038 in line 10 at position 10: this call is forbidden
+")]
+	[DataRow(@"using System
+using System.Collections
+const[typename T : INumber[T], Func[T, Slice[T], Slice[T]]] Sum = (var U: (x, y) =>
+{
+	if (x.Length == 0)
+		return T.Zero
+	return x[1] + y[1] + Sum(x[2..], y[2..])
+})
+() unsigned long long list = (1234567890uL, 123456789012345uL, 12345678901234567890, 77777777uL)
+() string strs = (""a"", ""b"")
+return Sum(list.GetSlice(), strs.GetSlice())
+", NullString, @"Error 402E in line 11 at position 7: all the applicable overloads of the function ""Sum"" have the limitations which this call does not pass
+Error 4038 in line 11 at position 10: this call is forbidden
+")]
+	[DataRow(@"using System
+using System.Collections
+const[typename T : INumber[T], Func[T, Slice[T], Slice[T]]] Sum = (var U: (x, y) =>
+{
+	if (x.Length == 0)
+		return T.Zero
+	return x[1] + y[1] + Sum(x[2..], y[2..])
+})
+() unsigned long long list = (1234567890uL, 123456789012345uL, 12345678901234567890, 77777777uL)
+() real reals = (3.14159, 2.71828, 365.2425)
+return Sum(list.GetSlice(), reals.GetSlice())
+", NullString, @"Error 402E in line 11 at position 7: all the applicable overloads of the function ""Sum"" have the limitations which this call does not pass
+Error 4038 in line 11 at position 10: this call is forbidden
 ")]
 	[DataRow(@"var x = 5
 return ++x
@@ -11352,7 +11659,7 @@ return (a1, a2, a3, a4, a5, a6)
 			var split = TargetErrors[..cpl].Split("\r\n");
 			var line = split.Length;
 			var position = split.Length == 0 ? 0 : split[^1].Length;
-			message.AddRange(" and produced errors @\"" + errors.Replace("\"", "\"\"")
+			message.AddRange("\r\nand produced errors @\"" + errors.Replace("\"", "\"\"")
 				+ "\" instead of @\"" + TargetErrors.Replace("\"", "\"\"")
 				+ "\" (difference in line " + line + " at position " + position + ")");
 		}

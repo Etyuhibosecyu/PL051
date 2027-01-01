@@ -7,6 +7,7 @@ global using static PL051.NStar.BuiltInMemberCollections;
 global using static PL051.NStar.NStarType;
 global using String = NStar.Core.String;
 using NStar.Dictionaries;
+using System.Numerics;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -124,6 +125,13 @@ public static class TypeChecks
 			&& BaseNStarType.Equals(@base)), out _))
 			return true;
 		if (IsEqualOrDerivedNetType(C, derived, @base))
+			return true;
+		if (@base.MainType.TryPeek(out block) && block.BlockType == BlockType.Interface
+			&& block.Name.AsSpan() is nameof(INumber<>) or "IFloatNumber" or "IIntegerNumber"
+			or nameof(ISignedNumber<>) or nameof(IUnsignedNumber<>)
+			&& @base.ExtraTypes.Length == 1 && @base.ExtraTypes[0].Name == "type"
+			&& @base.ExtraTypes[0].Extra is NStarType ConstraintNStarType
+			&& derived.MainType.TryPeek(out block) && block.BlockType == BlockType.Extra && ConstraintNStarType.Equals(derived))
 			return true;
 		if (!C.UserDefinedTypes.TryGetValue(SplitType(derived.MainType), out var userDefinedType))
 			return false;
